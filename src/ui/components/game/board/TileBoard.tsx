@@ -2,37 +2,87 @@ import React from "react";
 import styles from "./TileBoard.module.css";
 import { useGameVisuals } from "../../../context/GameVisualsContext";
 import { useGameSettings } from "../../../context/GameSettingsContext";
+import { useUiPreferences } from "../../../context/UiPreferencesContext";
+import { computeSquareHighlights } from "../../../utils/boardHighlights";
 import { ranksAndFiles } from "../../../utils/helpers";
 
 const TileBoard: React.FC = () => {
-  const { visualLegalMoves, visualPieceInHand } = useGameVisuals();
-  const { playerColour } = useGameSettings();
-  const ranksFiles = ranksAndFiles(playerColour);
-  const squares = [];
-  const legalMovesWithoutFen: { [startSquare: string]: string[] } = {};
+  const { visualLegalMoves, selectedSquare, hintMove } = useGameVisuals();
+  const { boardOrientation, displayedEntry } = useGameSettings();
+  const { showCoordinates, showLegalMoves } = useUiPreferences();
+  const ranksFiles = ranksAndFiles(boardOrientation);
 
-  for (const startSquare in visualLegalMoves) {
-    legalMovesWithoutFen[startSquare] = [startSquare];
-    for (const { endSquare } of visualLegalMoves[startSquare]) {
-      legalMovesWithoutFen[startSquare].push(endSquare.slice(0, 2));
-    }
-  }
+  const highlights = computeSquareHighlights({
+    fen: displayedEntry.fen,
+    uciMove: displayedEntry.uciMove,
+    sanMove: displayedEntry.sanMove,
+    selectedOrigin: selectedSquare,
+    legalMoves: visualLegalMoves,
+    hintMove,
+  });
+
+  const squares = [];
   for (let row = 0; row < 8; row++) {
     for (let column = 0; column < 8; column++) {
       const rankFile = ranksFiles[8 * row + column];
+      const isLight = (row + column) % 2 === 0;
+      const isSelectedOrigin = rankFile === highlights.selectedOrigin;
+      const isLastMoveFrom = rankFile === highlights.lastMoveFrom;
+      const isLastMoveTo = rankFile === highlights.lastMoveTo;
+      const isLastMove = isLastMoveFrom || isLastMoveTo;
+      const isCheckKing = rankFile === highlights.checkKingSquare;
+      const isHintSquare =
+        rankFile === highlights.hintFrom || rankFile === highlights.hintTo;
+      const legalTargetKind = showLegalMoves
+        ? highlights.legalTargets.get(rankFile)
+        : undefined;
+      const rankLabel = showCoordinates && column === 0 ? rankFile[1] : null;
+      const fileLabel = showCoordinates && row === 7 ? rankFile[0] : null;
 
-      let tileColour = (row + column) % 2 === 0 ? styles.light : styles.dark;
-      if (
-        visualPieceInHand &&
-        legalMovesWithoutFen[visualPieceInHand.pieceOrigin]?.includes(rankFile)
-      ) {
-        tileColour =
-          (row + column) % 2 === 0
-            ? styles.lightHighlight
-            : styles.darkHighlight;
-      }
-
-      squares.push(<div key={`${rankFile}-Tile`} className={tileColour} />);
+      squares.push(
+        <div
+          key={`${rankFile}-Tile`}
+          className={`${styles.tile} ${isLight ? styles.light : styles.dark}`}
+        >
+          {isLastMove && !isSelectedOrigin && (
+            <div
+              className={`${styles.lastMoveOverlay} ${
+                isLight ? styles.lastMoveLight : styles.lastMoveDark
+              }`}
+              data-last-move={isLastMoveFrom ? "from" : "to"}
+            />
+          )}
+          {isHintSquare && <div className={styles.hintOverlay} />}
+          {isSelectedOrigin && <div className={styles.originOverlay} />}
+          {isCheckKing && (
+            <div className={styles.checkOverlay} data-in-check="true" />
+          )}
+          {legalTargetKind === "move" && <div className={styles.legalDot} />}
+          {legalTargetKind === "capture" && (
+            <div className={styles.captureRing} />
+          )}
+          {rankLabel && (
+            <span
+              aria-hidden="true"
+              className={`${styles.coord} ${styles.rankCoord} ${
+                isLight ? styles.coordOnLight : styles.coordOnDark
+              }`}
+            >
+              {rankLabel}
+            </span>
+          )}
+          {fileLabel && (
+            <span
+              aria-hidden="true"
+              className={`${styles.coord} ${styles.fileCoord} ${
+                isLight ? styles.coordOnLight : styles.coordOnDark
+              }`}
+            >
+              {fileLabel}
+            </span>
+          )}
+        </div>,
+      );
     }
   }
 

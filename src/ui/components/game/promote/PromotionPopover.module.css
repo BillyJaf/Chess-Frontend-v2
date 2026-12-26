@@ -1,0 +1,157 @@
+.scrim {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(9, 11, 16, 0.44);
+  z-index: 30;
+  cursor: pointer;
+  animation: promotionFadeIn 120ms ease-out both;
+}
+
+.column {
+  position: absolute;
+  width: 12.5%;
+  height: 50%;
+  z-index: 35;
+  display: flex;
+  overflow: hidden;
+  background-color: var(--bg-surface-elevated);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.6),
+    0 0 0 1px var(--border-strong);
+  animation: promotionPopIn 130ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.directionDown {
+  flex-direction: column;
+  border-radius: 0 0 8px 8px;
+  transform-origin: top center;
+}
+
+.directionUp {
+  flex-direction: column-reverse;
+  border-radius: 8px 8px 0 0;
+  transform-origin: bottom center;
+}
+
+.optionButton {
+  position: relative;
+  width: 100%;
+  height: 25%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background-color: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.directionDown .optionButton + .optionButton {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.directionUp .optionButton + .optionButton {
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.optionButton:hover {
+  background-color: var(--accent-soft);
+}
+
+.optionButton:active {
+  background-color: rgba(47, 158, 102, 0.28);
+}
+
+.optionButton:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  background-color: var(--bg-surface-hover);
+}
+
+.piece {
+  width: 82%;
+  height: 82%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  transition: transform 130ms ease;
+}
+
+.optionButton:hover .piece,
+.optionButton:focus-visible .piece {
+  transform: scale(1.08);
+}
+
+.pieceWhite {
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+}
+
+.pieceBlack {
+  filter: drop-shadow(0 0 1.25px rgba(255, 255, 255, 0.7))
+    drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+}
+
+.shortcut {
+  position: absolute;
+  right: 4px;
+  bottom: 3px;
+  font-family: var(--font-mono);
+  font-size: clamp(0.5625rem, 1vw, 0.6875rem);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text-muted);
+  pointer-events: none;
+  user-select: none;
+  transition: color 120ms ease;
+}
+
+.optionButton:hover .shortcut,
+.optionButton:focus-visible .shortcut {
+  color: var(--text-primary);
+}
+
+@keyframes promotionFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes promotionPopIn {
+  from {
+    opacity: 0;
+    transform: scaleY(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scrim,
+  .column {
+    animation: none;
+  }
+
+  .optionButton,
+  .piece,
+  .shortcut {
+    transition: none;
+  }
+
+  .optionButton:hover .piece,
+  .optionButton:focus-visible .piece {
+    transform: none;
+  }
+}
+
+:global([data-animations="off"]) .scrim,
+:global([data-animations="off"]) .column {
+  animation: none;
+}

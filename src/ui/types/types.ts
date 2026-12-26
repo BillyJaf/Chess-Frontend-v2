@@ -29,10 +29,28 @@ export interface UIValidFen {
   error: string | null;
 }
 
-export interface UIPieceInHand {
-  piece: string; // Type of piece in FEN notation (i.e. p,P,b,B etc)
-  pieceOrigin: string; // Where the piece we are holding came from (i.e. a1, h6 etc)
-  piecePath: string; // Path of the piece image
-  x: number;
-  y: number;
+export interface HistoryEntry {
+  ply: number; // 0 = starting position, 1 = first half-move, ...
+  fen: string;
+  uciMove: string | null; // null at ply 0
+  sanMove: string | null; // null at ply 0
+  gameOver: GameOver | null;
+  legalMoves?: LegalMoves; // cached from /legal_moves or /best_move
+}
+
+export type LocalTermination =
+  | { kind: "backend"; result: GameOver }
+  | { kind: "resignation"; winner: PlayerColour };
+
+export type FailedRequestKind = "initial" | "bot_move" | "legal_moves";
+
+export interface FailedRequest {
+  kind: FailedRequestKind;
+  fen: string;
+  message: string;
+}
+
+export interface HintSuggestion {
+  uciMove: string;
+  sanMove: string;
 }

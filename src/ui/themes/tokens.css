@@ -1,0 +1,199 @@
+:root {
+  /* Typography */
+  --font-sans:
+    "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  --font-mono:
+    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  /* Board sizing */
+  --board-size: clamp(
+    360px,
+    min(calc(100vh - 210px), calc(100vw - 420px)),
+    640px
+  );
+
+  /* Default board palette (Classic Walnut) */
+  --sq-light: #eadbc8;
+  --sq-dark: #a67b5b;
+  --coord-on-light: #8c6244;
+  --coord-on-dark: #eadbc8;
+}
+
+[data-board-theme="walnut"] {
+  --sq-light: #eadbc8;
+  --sq-dark: #a67b5b;
+  --coord-on-light: #8c6244;
+  --coord-on-dark: #eadbc8;
+}
+
+[data-board-theme="slate"] {
+  --sq-light: #dde3ea;
+  --sq-dark: #70859c;
+  --coord-on-light: #4e6278;
+  --coord-on-dark: #edf2f7;
+}
+
+[data-board-theme="forest"] {
+  --sq-light: #e8ebd9;
+  --sq-dark: #6d8b68;
+  --coord-on-light: #4b6647;
+  --coord-on-dark: #f2f4e6;
+}
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --bg-canvas: #111318;
+  --bg-surface: #191c24;
+  --bg-surface-elevated: #222631;
+  --bg-surface-hover: #2a2f3d;
+  --surface-stripe: rgba(255, 255, 255, 0.025);
+  --surface-stripe-hover: rgba(255, 255, 255, 0.045);
+
+  /* Borders */
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --border-stronger: rgba(255, 255, 255, 0.24);
+
+  /* Text */
+  --text-primary: #f3f4f6;
+  --text-secondary: #9ca3af;
+  --text-muted: #6b7280;
+
+  /* Accent & states */
+  --accent-primary: #2f9e66;
+  --accent-primary-hover: #36b374;
+  --accent-soft: rgba(47, 158, 102, 0.16);
+  --accent-soft-hover: rgba(47, 158, 102, 0.24);
+  --accent-border: rgba(47, 158, 102, 0.45);
+  --accent-text: #bbf7d0;
+  --accent-text-strong: #dcfce7;
+  --status-danger: #ef4444;
+  --focus-ring: #4ade80;
+
+  /* Semantic state surfaces & ink */
+  --info-soft: rgba(56, 189, 248, 0.14);
+  --info-soft-hover: rgba(56, 189, 248, 0.2);
+  --info-border: rgba(56, 189, 248, 0.42);
+  --info-text: #bae6fd;
+  --info-text-strong: #e0f2fe;
+
+  --warning-soft: rgba(245, 197, 66, 0.09);
+  --warning-border: rgba(245, 197, 66, 0.24);
+  --warning-text: #e5d5a7;
+  --warning-text-strong: #f5c542;
+
+  --danger-soft: rgba(239, 68, 68, 0.12);
+  --danger-soft-hover: rgba(239, 68, 68, 0.22);
+  --danger-border: rgba(239, 68, 68, 0.38);
+  --danger-text: #fca5a5;
+  --danger-text-strong: #fee2e2;
+  --danger-icon: #f87171;
+  --snackbar-error-bg: #24161a;
+
+  /* Player avatar badges */
+  --avatar-white-bg: rgba(243, 244, 246, 0.12);
+  --avatar-white-border: rgba(243, 244, 246, 0.22);
+  --avatar-white-ink: #f3f4f6;
+  --avatar-black-bg: #111318;
+  --avatar-black-border: rgba(255, 255, 255, 0.16);
+  --avatar-black-ink: #9ca3af;
+  --swatch-white-border: rgba(255, 255, 255, 0.35);
+  --swatch-black-border: rgba(255, 255, 255, 0.35);
+
+  /* Elevation & overlays */
+  --backdrop-scrim: rgba(9, 11, 16, 0.72);
+  --shadow-surface: 0 4px 20px rgba(0, 0, 0, 0.28);
+  --shadow-board: 0 12px 36px rgba(0, 0, 0, 0.45);
+  --shadow-modal: 0 16px 48px rgba(0, 0, 0, 0.55);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Surfaces ("Editorial Ivory") */
+  --bg-canvas: #f4f1ea;
+  --bg-surface: #fbfaf6;
+  --bg-surface-elevated: #ffffff;
+  --bg-surface-hover: #eee9de;
+  --surface-stripe: rgba(28, 25, 23, 0.03);
+  --surface-stripe-hover: rgba(28, 25, 23, 0.055);
+
+  /* Borders */
+  --border-subtle: rgba(28, 25, 23, 0.1);
+  --border-strong: rgba(28, 25, 23, 0.2);
+  --border-stronger: rgba(28, 25, 23, 0.3);
+
+  /* Text */
+  --text-primary: #1c1917;
+  --text-secondary: #57534e;
+  --text-muted: #78716c;
+
+  /* Accent & states */
+  --accent-primary: #248554;
+  --accent-primary-hover: #1e7046;
+  --accent-soft: rgba(36, 133, 84, 0.12);
+  --accent-soft-hover: rgba(36, 133, 84, 0.18);
+  --accent-border: rgba(36, 133, 84, 0.4);
+  --accent-text: #166534;
+  --accent-text-strong: #14532d;
+  --status-danger: #dc2626;
+  --focus-ring: #1f8a54;
+
+  /* Semantic state surfaces & ink */
+  --info-soft: rgba(2, 132, 199, 0.1);
+  --info-soft-hover: rgba(2, 132, 199, 0.16);
+  --info-border: rgba(2, 132, 199, 0.35);
+  --info-text: #075985;
+  --info-text-strong: #0c4a6e;
+
+  --warning-soft: rgba(217, 119, 6, 0.1);
+  --warning-border: rgba(217, 119, 6, 0.28);
+  --warning-text: #92400e;
+  --warning-text-strong: #b45309;
+
+  --danger-soft: rgba(220, 38, 38, 0.08);
+  --danger-soft-hover: rgba(220, 38, 38, 0.15);
+  --danger-border: rgba(220, 38, 38, 0.3);
+  --danger-text: #b91c1c;
+  --danger-text-strong: #991b1b;
+  --danger-icon: #dc2626;
+  --snackbar-error-bg: #fef2f2;
+
+  /* Player avatar badges */
+  --avatar-white-bg: #f5f2eb;
+  --avatar-white-border: rgba(28, 25, 23, 0.2);
+  --avatar-white-ink: #1c1917;
+  --avatar-black-bg: #292524;
+  --avatar-black-border: rgba(28, 25, 23, 0.3);
+  --avatar-black-ink: #f5f2eb;
+  --swatch-white-border: rgba(28, 25, 23, 0.3);
+  --swatch-black-border: rgba(28, 25, 23, 0.25);
+
+  /* Elevation & overlays */
+  --backdrop-scrim: rgba(28, 25, 23, 0.42);
+  --shadow-surface:
+    0 2px 10px rgba(28, 25, 23, 0.06), 0 1px 2px rgba(28, 25, 23, 0.04);
+  --shadow-board:
+    0 12px 30px rgba(28, 25, 23, 0.16), 0 2px 8px rgba(28, 25, 23, 0.08);
+  --shadow-modal:
+    0 20px 50px rgba(28, 25, 23, 0.18), 0 4px 12px rgba(28, 25, 23, 0.08);
+}
+
+@media (max-width: 960px) {
+  :root {
+    --board-size: min(
+      calc(100vw - 32px),
+      clamp(280px, calc(100vh - 240px), 540px)
+    );
+  }
+}

@@ -1,17 +1,139 @@
 .pieceBoard {
-  display: grid;
-  grid-template-columns: repeat(8, 60px);
-  grid-template-rows: repeat(8, 60px);
-  width: 480px;
-  height: 480px;
   position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.draggingBoard,
+.draggingBoard .square {
+  cursor: grabbing;
+}
+
+.lockedBoard,
+.lockedBoard .square {
+  cursor: default;
+}
+
+.square {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+  transition: background-color 120ms ease;
+}
+
+.squareGliding {
+  z-index: 20;
+}
+
+.moveable {
+  cursor: grab;
+}
+
+.moveable:active {
+  cursor: grabbing;
+}
+
+.legalDestination {
+  cursor: pointer;
+}
+
+.legalDestination:hover {
+  background-color: rgba(47, 158, 102, 0.14);
+}
+
+.draggingBoard .legalDestination:hover {
+  background-color: transparent;
+}
+
+.dragTargetRing {
+  position: absolute;
+  inset: 2.5%;
+  border-radius: 6px;
+  border: 3px solid var(--accent-primary-hover);
+  background-color: rgba(47, 158, 102, 0.18);
+  box-shadow:
+    0 0 0 1px rgba(17, 19, 24, 0.28),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.pieceMover {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.pieceGlide {
+  animation: pieceGlide 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  will-change: transform;
+}
+
+@keyframes pieceGlide {
+  from {
+    transform: translate3d(var(--glide-x, 0%), var(--glide-y, 0%), 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 .piece {
-  width: 60px;
-  height: 60px;
+  width: 86%;
+  height: 86%;
+  display: block;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  pointer-events: none;
+  transition: opacity 80ms ease;
 }
 
-.piece:hover {
-  background-color: rgba(0, 0, 0, 0.12);
+.pieceDraggingOrigin {
+  opacity: 0.25;
+}
+
+.dragGhost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.42));
+  will-change: transform;
+  z-index: 1200;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pieceGlide {
+    animation: none;
+  }
+
+  .piece {
+    transition: none;
+  }
+}
+
+:global([data-animations="off"]) .pieceGlide {
+  animation: none;
 }

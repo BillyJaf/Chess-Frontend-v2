@@ -1,0 +1,297 @@
+.actionsBar {
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.primaryRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.secondaryRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.38fr);
+  gap: 6px;
+}
+
+.confirmRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.actionButton {
+  height: 33px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-family: var(--font-sans);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 100ms ease;
+}
+
+.actionButton:hover:not(:disabled) {
+  background-color: var(--bg-surface-hover);
+  border-color: var(--border-strong);
+}
+
+.actionButton:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
+.actionButton:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.hintButtonActive:not(:disabled) {
+  background-color: var(--info-soft);
+  border-color: var(--info-border);
+  color: var(--info-text);
+}
+
+.hintButtonActive:hover:not(:disabled) {
+  background-color: var(--info-soft-hover);
+  border-color: var(--info-border);
+  color: var(--info-text-strong);
+}
+
+.flipButtonActive {
+  background-color: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+}
+
+.flipButtonActive:hover:not(:disabled) {
+  background-color: var(--accent-soft-hover);
+  border-color: var(--accent-primary);
+  color: var(--accent-text-strong);
+}
+
+.resignButton {
+  color: var(--text-secondary);
+}
+
+.resignButton:hover:not(:disabled) {
+  background-color: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+}
+
+.confirmResignButton,
+.cancelResignButton {
+  height: 33px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: var(--font-sans);
+  font-size: 0.78125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 100ms ease;
+}
+
+.confirmResignButton {
+  background-color: var(--danger-soft-hover);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text-strong);
+}
+
+.confirmResignButton:hover {
+  background-color: var(--danger-soft-hover);
+  border-color: var(--danger-icon);
+}
+
+.cancelResignButton {
+  background-color: var(--bg-surface-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.cancelResignButton:hover {
+  background-color: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+.confirmResignButton:active,
+.cancelResignButton:active {
+  transform: translateY(0.5px);
+}
+
+/* Split FEN / PGN Export Control */
+.exportSplit {
+  height: 33px;
+  display: flex;
+  align-items: stretch;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-surface-elevated);
+  overflow: hidden;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.exportSplit:hover {
+  border-color: var(--border-stronger);
+}
+
+.exportSplitCopied {
+  background-color: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+.exportSplitCopied:hover {
+  border-color: var(--accent-primary);
+}
+
+.exportPrimaryButton {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: var(--font-sans);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.exportPrimaryButton:hover {
+  background-color: var(--bg-surface-hover);
+}
+
+.exportSplitCopied .exportPrimaryButton {
+  color: var(--accent-text);
+}
+
+.exportSplitCopied .exportPrimaryButton:hover {
+  background-color: var(--accent-soft-hover);
+}
+
+.exportMenuTrigger {
+  width: 30px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-left: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.exportMenuTrigger:hover,
+.exportMenuTriggerOpen {
+  background-color: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+.exportSplitCopied .exportMenuTrigger {
+  border-left-color: var(--accent-border);
+  color: var(--accent-text);
+}
+
+.exportSplitCopied .exportMenuTrigger:hover,
+.exportSplitCopied .exportMenuTriggerOpen {
+  background-color: var(--accent-soft-hover);
+}
+
+.exportChevron {
+  transition: transform 150ms ease;
+}
+
+.exportChevronOpen {
+  transform: rotate(180deg);
+}
+
+.menuItemLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.menuItemHint {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.spinner {
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Accessible keyboard focus outlines */
+.actionButton:focus-visible,
+.confirmResignButton:focus-visible,
+.cancelResignButton:focus-visible,
+.exportPrimaryButton:focus-visible,
+.exportMenuTrigger:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  position: relative;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}

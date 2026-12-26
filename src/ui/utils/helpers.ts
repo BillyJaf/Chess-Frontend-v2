@@ -16,13 +16,31 @@ const PIECE_NAMES: Record<string, string> = {
   k: "Black King",
 };
 
+const PIECE_FILES: Record<string, string> = {
+  P: "wP",
+  N: "wN",
+  B: "wB",
+  R: "wR",
+  Q: "wQ",
+  K: "wK",
+  p: "bP",
+  n: "bN",
+  b: "bB",
+  r: "bR",
+  q: "bQ",
+  k: "bK",
+};
+
 export const assetUrl = (relativePath: string): string => {
   return `${import.meta.env.BASE_URL}${relativePath.replace(/^\/+/, "")}`;
 };
 
-export const pieceImagePath = (piece: string): string => {
-  const colour = piece === piece.toUpperCase() ? "white" : "black";
-  return assetUrl(`assets/${colour}-pieces/${piece}.png`);
+export const pieceImagePath = (piece: string): string | null => {
+  const fileName = PIECE_FILES[piece];
+  if (!fileName) {
+    return null;
+  }
+  return assetUrl(`assets/pieces/${fileName}.svg`);
 };
 
 export const pieceLabel = (piece: string): string => {

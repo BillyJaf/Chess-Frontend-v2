@@ -45,10 +45,15 @@ describe("board helpers", () => {
     expect(parseCustomFen(`  ${startingPosition}  `)).toBe(startingPosition);
   });
 
-  it("resolves host-agnostic piece image paths and accessible labels", () => {
-    expect(pieceImagePath("Q")).toBe("/assets/white-pieces/Q.png");
-    expect(pieceImagePath("n")).toBe("/assets/black-pieces/n.png");
-    expect(pieceImagePath("X")).toBe("/assets/white-pieces/X.png");
+  it("resolves host-agnostic SVG piece image paths and accessible labels", () => {
+    expect(pieceImagePath("P")).toBe("/assets/pieces/wP.svg");
+    expect(pieceImagePath("Q")).toBe("/assets/pieces/wQ.svg");
+    expect(pieceImagePath("K")).toBe("/assets/pieces/wK.svg");
+    expect(pieceImagePath("n")).toBe("/assets/pieces/bN.svg");
+    expect(pieceImagePath("b")).toBe("/assets/pieces/bB.svg");
+    expect(pieceImagePath("r")).toBe("/assets/pieces/bR.svg");
+    expect(pieceImagePath("X")).toBeNull();
+    expect(pieceImagePath("")).toBeNull();
     expect(pieceLabel("K")).toBe("White King");
     expect(pieceLabel("p")).toBe("Black Pawn");
     expect(pieceLabel("X")).toBe("");

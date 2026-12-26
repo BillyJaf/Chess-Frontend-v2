@@ -1,32 +1,113 @@
 .tileBoard {
-  display: grid;
-  grid-template-columns: repeat(8, 60px);
-  grid-template-rows: repeat(8, 60px);
-  width: 480px;
-  height: 480px;
   position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+}
+
+.tile {
+  position: relative;
+  width: 100%;
+  height: 100%;
 }
 
 .light {
-  width: 60px;
-  height: 60px;
-  background-color: #f0d9b5;
-}
-
-.lightHighlight {
-  width: 60px;
-  height: 60px;
-  background-color: #ced094;
+  background-color: var(--sq-light);
 }
 
 .dark {
-  width: 60px;
-  height: 60px;
-  background-color: #b58863;
+  background-color: var(--sq-dark);
 }
 
-.darkHighlight {
-  width: 60px;
-  height: 60px;
-  background-color: #bcbf6e;
+.lastMoveOverlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.lastMoveLight {
+  background-color: rgba(245, 197, 66, 0.34);
+}
+
+.lastMoveDark {
+  background-color: rgba(245, 197, 66, 0.28);
+}
+
+.hintOverlay {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(56, 189, 248, 0.24);
+  pointer-events: none;
+}
+
+.originOverlay {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(47, 158, 102, 0.34);
+  pointer-events: none;
+}
+
+.checkOverlay {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at center,
+    rgba(239, 68, 68, 0.84) 0%,
+    rgba(220, 38, 38, 0.56) 42%,
+    rgba(185, 28, 28, 0.16) 72%,
+    rgba(185, 28, 28, 0) 88%
+  );
+  pointer-events: none;
+}
+
+.legalDot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 28%;
+  height: 28%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background-color: rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+}
+
+.captureRing {
+  position: absolute;
+  inset: 1.5%;
+  border-radius: 50%;
+  border: calc(var(--board-size) * 0.011) solid rgba(0, 0, 0, 0.26);
+  pointer-events: none;
+}
+
+.coord {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: clamp(10px, calc(var(--board-size) * 0.02), 12.5px);
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+}
+
+.rankCoord {
+  top: 4px;
+  left: 5px;
+}
+
+.fileCoord {
+  right: 5px;
+  bottom: 3px;
+}
+
+.coordOnLight {
+  color: var(--coord-on-light);
+}
+
+.coordOnDark {
+  color: var(--coord-on-dark);
 }
