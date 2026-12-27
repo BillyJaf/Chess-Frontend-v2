@@ -67,11 +67,13 @@
   /* Text */
   --text-primary: #f3f4f6;
   --text-secondary: #9ca3af;
-  --text-muted: #6b7280;
+  --text-muted: #8b93a1;
 
   /* Accent & states */
   --accent-primary: #2f9e66;
   --accent-primary-hover: #36b374;
+  --accent-button-bg: #248554;
+  --accent-button-hover: #1e7046;
   --accent-soft: rgba(47, 158, 102, 0.16);
   --accent-soft-hover: rgba(47, 158, 102, 0.24);
   --accent-border: rgba(47, 158, 102, 0.45);
@@ -109,6 +111,7 @@
   --avatar-black-ink: #9ca3af;
   --swatch-white-border: rgba(255, 255, 255, 0.35);
   --swatch-black-border: rgba(255, 255, 255, 0.35);
+  --piece-black-halo: rgba(255, 255, 255, 0.65);
 
   /* Elevation & overlays */
   --backdrop-scrim: rgba(9, 11, 16, 0.72);
@@ -136,11 +139,13 @@
   /* Text */
   --text-primary: #1c1917;
   --text-secondary: #57534e;
-  --text-muted: #78716c;
+  --text-muted: #635e59;
 
   /* Accent & states */
   --accent-primary: #248554;
   --accent-primary-hover: #1e7046;
+  --accent-button-bg: #248554;
+  --accent-button-hover: #1e7046;
   --accent-soft: rgba(36, 133, 84, 0.12);
   --accent-soft-hover: rgba(36, 133, 84, 0.18);
   --accent-border: rgba(36, 133, 84, 0.4);
@@ -178,6 +183,7 @@
   --avatar-black-ink: #f5f2eb;
   --swatch-white-border: rgba(28, 25, 23, 0.3);
   --swatch-black-border: rgba(28, 25, 23, 0.25);
+  --piece-black-halo: transparent;
 
   /* Elevation & overlays */
   --backdrop-scrim: rgba(28, 25, 23, 0.42);
@@ -195,5 +201,11 @@
       calc(100vw - 32px),
       clamp(280px, calc(100vh - 240px), 540px)
     );
+  }
+}
+
+@media (max-width: 520px) {
+  :root {
+    --board-size: min(calc(100vw - 16px), max(240px, calc(100vh - 210px)));
   }
 }

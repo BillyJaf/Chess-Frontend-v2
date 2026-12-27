@@ -27,7 +27,7 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     items: [
       { keys: ["F"], description: "Flip board orientation" },
       { keys: ["Z"], description: "Undo last turn" },
-      { keys: ["H"], description: "Show best move hint" },
+      { keys: ["H"], description: "Toggle best move hint" },
       { keys: ["N"], description: "Open New Game dialog" },
     ],
   },

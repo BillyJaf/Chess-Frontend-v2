@@ -12,6 +12,8 @@ import { computeMaterialSummary } from "./material";
 import {
   buildMoveRows,
   FIFTY_MOVE_WARNING_HALFMOVES,
+  formatHistoryBannerLabel,
+  formatHistoryBannerParts,
   formatTerminationSummary,
   getHalfmoveClockFromFen,
   parseFenMoveMetadata,
@@ -179,6 +181,70 @@ describe("moveNotation", () => {
           black: null,
         },
       ]);
+    });
+  });
+
+  describe("formatHistoryBannerLabel", () => {
+    it("formats starting position and White/Black SAN moves with accurate ply counts", () => {
+      const timeline = makeTimeline(startingPosition, [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bb5",
+        "a6",
+      ]);
+      const rows = buildMoveRows(timeline, startingPosition);
+
+      expect(formatHistoryBannerLabel(rows, 0, 6)).toBe(
+        "Starting position (Ply 0 of 6)",
+      );
+      expect(formatHistoryBannerLabel(rows, 1, 6)).toBe(
+        "Viewing 1. e4 (Ply 1 of 6)",
+      );
+      expect(formatHistoryBannerLabel(rows, 2, 6)).toBe(
+        "Viewing 1... e5 (Ply 2 of 6)",
+      );
+      expect(formatHistoryBannerLabel(rows, 3, 6)).toBe(
+        "Viewing 2. Nf3 (Ply 3 of 6)",
+      );
+      expect(formatHistoryBannerLabel(rows, 4, 6)).toBe(
+        "Viewing 2... Nc6 (Ply 4 of 6)",
+      );
+
+      expect(formatHistoryBannerParts(rows, 0, 6)).toEqual({
+        moveLabel: "Starting position",
+        plyLabel: "Ply 0 of 6",
+      });
+      expect(formatHistoryBannerParts(rows, 3, 6)).toEqual({
+        moveLabel: "Viewing 2. Nf3",
+        plyLabel: "Ply 3 of 6",
+      });
+      expect(formatHistoryBannerParts(rows, 2, 6)).toEqual({
+        moveLabel: "Viewing 1... e5",
+        plyLabel: "Ply 2 of 6",
+      });
+    });
+
+    it("honors custom Black-first FEN move numbers and falls back safely for unknown plies", () => {
+      const blackFirstFen =
+        "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 4 25";
+      const timeline = makeTimeline(blackFirstFen, ["Nf6", "e4", "e5", "Nf3"]);
+      const rows = buildMoveRows(timeline, blackFirstFen);
+
+      expect(formatHistoryBannerLabel(rows, 0, 4)).toBe(
+        "Starting position (Ply 0 of 4)",
+      );
+      expect(formatHistoryBannerLabel(rows, 1, 4)).toBe(
+        "Viewing 25... Nf6 (Ply 1 of 4)",
+      );
+      expect(formatHistoryBannerLabel(rows, 2, 4)).toBe(
+        "Viewing 26. e4 (Ply 2 of 4)",
+      );
+      expect(formatHistoryBannerLabel(rows, 3, 4)).toBe(
+        "Viewing 26... e5 (Ply 3 of 4)",
+      );
+      expect(formatHistoryBannerLabel([], 2, 4)).toBe("Viewing Ply 2 of 4");
     });
   });
 

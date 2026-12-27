@@ -75,7 +75,6 @@ export type GameStateAction =
       failedRequest: FailedRequest;
       gameId?: number;
     }
-  | { type: "CLEAR_FAILED_REQUEST" }
   | { type: "RETRY_LAST_REQUEST" }
   | { type: "SET_API_ERROR"; error: ApiErrorUpdate };
 
@@ -374,17 +373,6 @@ export function gameStateReducer(
         ...state,
         failedRequest: action.failedRequest,
         apiError: action.failedRequest.message,
-      };
-    }
-
-    case "CLEAR_FAILED_REQUEST": {
-      if (state.failedRequest === null && state.apiError === null) {
-        return state;
-      }
-      return {
-        ...state,
-        failedRequest: null,
-        apiError: null,
       };
     }
 

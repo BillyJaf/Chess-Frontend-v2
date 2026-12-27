@@ -1,5 +1,4 @@
 import type { PlayerColour } from "../types/types";
-import { startingPosition } from "./constants";
 
 const PIECE_NAMES: Record<string, string> = {
   P: "White Pawn",
@@ -47,6 +46,14 @@ export const pieceLabel = (piece: string): string => {
   return PIECE_NAMES[piece] ?? "";
 };
 
+export const pieceGroupLabel = (piece: string, count: number): string => {
+  const label = pieceLabel(piece);
+  if (!label || count <= 0) {
+    return "";
+  }
+  return `${count} ${label}${count === 1 ? "" : "s"}`;
+};
+
 export const fenStringToVisualFen = (
   fen: string,
   playerColour: PlayerColour,
@@ -65,14 +72,6 @@ const fenGameToVisualFen = (
     visualGame = visualGame.split("").reverse().join("");
   }
   return visualGame;
-};
-
-export const parseCustomFen = (fen: string): string => {
-  const trimmed = fen.trim();
-  if (trimmed === "") {
-    return startingPosition;
-  }
-  return trimmed;
 };
 
 export const ranksAndFiles = (playerColour: PlayerColour): string[] => {

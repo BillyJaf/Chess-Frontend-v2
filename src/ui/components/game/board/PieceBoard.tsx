@@ -11,6 +11,7 @@ import styles from "./PieceBoard.module.css";
 import { useGameVisuals } from "../../../context/GameVisualsContext";
 import { useGameSettings } from "../../../context/GameSettingsContext";
 import { useUiPreferences } from "../../../context/UiPreferencesContext";
+import type { PlayerColour } from "../../../types/types";
 import {
   pieceImagePath,
   pieceLabel,
@@ -25,11 +26,19 @@ import {
   type PieceGlide,
   type SuppressedDragGlide,
 } from "../../../utils/boardInteraction";
+import type { DrawnArrow } from "./MoveArrowOverlay";
 
 const DRAG_THRESHOLD_PX = 4;
 const PIECE_SCALE = 0.86;
 const DRAG_GHOST_SCALE = 1.12;
 const DEFAULT_TILE_SIZE = 60;
+
+export interface PieceBoardProps {
+  onToggleMarkedSquare?: (square: string) => void;
+  onToggleDrawnArrow?: (from: string, to: string) => void;
+  onDraftArrowChange?: (arrow: DrawnArrow | null) => void;
+  onClearAnnotations?: () => void;
+}
 
 interface DragSession {
   pointerId: number;
@@ -44,6 +53,15 @@ interface DragSession {
   tileSize: number;
   isDragging: boolean;
   wasAlreadySelected: boolean;
+}
+
+interface RightDragSession {
+  pointerId: number;
+  origin: string;
+  startX: number;
+  startY: number;
+  hasMoved: boolean;
+  currentTarget: string | null;
 }
 
 interface DragVisual {
@@ -84,7 +102,33 @@ function applyGhostTransform(
   el.style.transform = `translate3d(${clientX}px, ${clientY}px, 0) translate(-50%, -50%) scale(${DRAG_GHOST_SCALE})`;
 }
 
-const PieceBoard: React.FC = () => {
+function resolveRightDragSquare(
+  e: PointerEvent,
+  boardEl: HTMLDivElement | null,
+  boardOrientation: PlayerColour,
+): string | null {
+  if (!boardEl) {
+    return null;
+  }
+  const rect = boardEl.getBoundingClientRect();
+  if (rect.width > 0 && rect.height > 0) {
+    return pointToSquare(e.clientX, e.clientY, rect, boardOrientation);
+  }
+  if (e.target instanceof Element) {
+    const squareEl = e.target.closest<HTMLElement>("[data-square]");
+    if (squareEl && boardEl.contains(squareEl)) {
+      return squareEl.dataset.square ?? null;
+    }
+  }
+  return null;
+}
+
+const PieceBoard: React.FC<PieceBoardProps> = ({
+  onToggleMarkedSquare,
+  onToggleDrawnArrow,
+  onDraftArrowChange,
+  onClearAnnotations,
+}) => {
   const {
     visualLegalMoves,
     visualFEN,
@@ -116,6 +160,9 @@ const PieceBoard: React.FC = () => {
   const ghostRef = useRef<HTMLImageElement | null>(null);
   const dragSessionRef = useRef<DragSession | null>(null);
   const cleanupWindowDragRef = useRef<(() => void) | null>(null);
+  const rightDragSessionRef = useRef<RightDragSession | null>(null);
+  const cleanupWindowRightDragRef = useRef<(() => void) | null>(null);
+  const cleanupContextSuppressRef = useRef<(() => void) | null>(null);
   const suppressContextMenuRef = useRef<boolean>(false);
   const suppressedDragRef = useRef<SuppressedDragGlide | null>(null);
 
@@ -216,6 +263,10 @@ const PieceBoard: React.FC = () => {
     isInputLocked,
     executeMove,
     setSelectedSquare,
+    onToggleMarkedSquare,
+    onToggleDrawnArrow,
+    onDraftArrowChange,
+    onClearAnnotations,
   });
 
   useEffect(() => {
@@ -226,6 +277,10 @@ const PieceBoard: React.FC = () => {
       isInputLocked,
       executeMove,
       setSelectedSquare,
+      onToggleMarkedSquare,
+      onToggleDrawnArrow,
+      onDraftArrowChange,
+      onClearAnnotations,
     };
   }, [
     boardOrientation,
@@ -234,7 +289,39 @@ const PieceBoard: React.FC = () => {
     isInputLocked,
     executeMove,
     setSelectedSquare,
+    onToggleMarkedSquare,
+    onToggleDrawnArrow,
+    onDraftArrowChange,
+    onClearAnnotations,
   ]);
+
+  const suppressNextWindowContextMenu = useCallback((timeoutMs = 1000) => {
+    cleanupContextSuppressRef.current?.();
+    suppressContextMenuRef.current = true;
+
+    const suppressOnce = (ctxEvent: MouseEvent) => {
+      ctxEvent.preventDefault();
+      suppressContextMenuRef.current = false;
+      cleanupContextSuppressRef.current?.();
+    };
+
+    const timerId = window.setTimeout(() => {
+      cleanupContextSuppressRef.current?.();
+    }, timeoutMs);
+
+    window.addEventListener("contextmenu", suppressOnce, {
+      capture: true,
+      once: true,
+    });
+
+    cleanupContextSuppressRef.current = () => {
+      window.clearTimeout(timerId);
+      window.removeEventListener("contextmenu", suppressOnce, {
+        capture: true,
+      });
+      cleanupContextSuppressRef.current = null;
+    };
+  }, []);
 
   const cancelActiveDrag = useCallback((clearSelection: boolean) => {
     const session = dragSessionRef.current;
@@ -258,6 +345,24 @@ const PieceBoard: React.FC = () => {
     }
   }, []);
 
+  const cancelRightDrag = useCallback(() => {
+    const session = rightDragSessionRef.current;
+    if (session && boardRef.current) {
+      try {
+        if (boardRef.current.hasPointerCapture?.(session.pointerId)) {
+          boardRef.current.releasePointerCapture(session.pointerId);
+        }
+      } catch {
+        // Ignore synthetic/unregistered pointer capture release errors.
+      }
+    }
+
+    cleanupWindowRightDragRef.current?.();
+    cleanupWindowRightDragRef.current = null;
+    rightDragSessionRef.current = null;
+    latestRef.current.onDraftArrowChange?.(null);
+  }, []);
+
   // Cancel active drag cleanly if input locks or board/game context changes.
   useEffect(() => {
     cancelActiveDrag(false);
@@ -269,12 +374,28 @@ const PieceBoard: React.FC = () => {
     cancelActiveDrag,
   ]);
 
+  // Cancel active right-drag cleanly if board position, orientation, game, or promotion changes.
+  useEffect(() => {
+    cancelRightDrag();
+  }, [
+    gameId,
+    boardOrientation,
+    displayedEntry.ply,
+    displayedEntry.fen,
+    visualPromotionMove,
+    cancelRightDrag,
+  ]);
+
   // Clean up window listeners on unmount.
   useEffect(() => {
     return () => {
       cleanupWindowDragRef.current?.();
       cleanupWindowDragRef.current = null;
       dragSessionRef.current = null;
+      cleanupWindowRightDragRef.current?.();
+      cleanupWindowRightDragRef.current = null;
+      rightDragSessionRef.current = null;
+      cleanupContextSuppressRef.current?.();
     };
   }, []);
 
@@ -421,20 +542,7 @@ const PieceBoard: React.FC = () => {
 
         // Right-clicking while holding left mouse button cancels the drag cleanly.
         if (e.pointerType === "mouse" && (e.buttons & 2) !== 0) {
-          suppressContextMenuRef.current = true;
-          const suppressOnce = (ctxEvent: MouseEvent) => {
-            ctxEvent.preventDefault();
-            suppressContextMenuRef.current = false;
-          };
-          window.addEventListener("contextmenu", suppressOnce, {
-            capture: true,
-            once: true,
-          });
-          window.setTimeout(() => {
-            window.removeEventListener("contextmenu", suppressOnce, {
-              capture: true,
-            });
-          }, 1000);
+          suppressNextWindowContextMenu(1000);
           cancelActiveDrag(true);
           return;
         }
@@ -589,7 +697,128 @@ const PieceBoard: React.FC = () => {
         window.removeEventListener("blur", handleWindowBlur);
       };
     },
-    [cancelActiveDrag],
+    [cancelActiveDrag, suppressNextWindowContextMenu],
+  );
+
+  const startRightDragTracking = useCallback(
+    (session: RightDragSession) => {
+      cleanupWindowRightDragRef.current?.();
+      rightDragSessionRef.current = session;
+
+      const handlePointerMove = (e: PointerEvent) => {
+        const active = rightDragSessionRef.current;
+        if (!active || e.pointerId !== active.pointerId) {
+          return;
+        }
+
+        const boardEl = boardRef.current;
+        const rect = boardEl?.getBoundingClientRect();
+        const hasLayout = Boolean(rect && rect.width > 0 && rect.height > 0);
+
+        if (!active.hasMoved) {
+          const distance = Math.hypot(
+            e.clientX - active.startX,
+            e.clientY - active.startY,
+          );
+          if (hasLayout && distance <= DRAG_THRESHOLD_PX) {
+            return;
+          }
+          active.hasMoved = true;
+        }
+
+        const nextTarget = resolveRightDragSquare(
+          e,
+          boardEl,
+          latestRef.current.boardOrientation,
+        );
+        if (nextTarget !== active.currentTarget) {
+          active.currentTarget = nextTarget;
+          if (nextTarget && nextTarget !== active.origin) {
+            latestRef.current.onDraftArrowChange?.({
+              from: active.origin,
+              to: nextTarget,
+            });
+          } else {
+            latestRef.current.onDraftArrowChange?.(null);
+          }
+        }
+      };
+
+      const handlePointerUp = (e: PointerEvent) => {
+        const active = rightDragSessionRef.current;
+        if (!active || e.pointerId !== active.pointerId) {
+          return;
+        }
+
+        // Ignore release of another mouse button while the right button is still held.
+        if (e.button !== 2 && (e.buttons & 2) !== 0) {
+          return;
+        }
+
+        const distance = Math.hypot(
+          e.clientX - active.startX,
+          e.clientY - active.startY,
+        );
+        const moved = active.hasMoved || distance > DRAG_THRESHOLD_PX;
+        const boardEl = boardRef.current;
+        const resolvedTarget = resolveRightDragSquare(
+          e,
+          boardEl,
+          latestRef.current.boardOrientation,
+        );
+
+        let targetSquare: string | null;
+        if (!moved) {
+          const rect = boardEl?.getBoundingClientRect();
+          if (rect && rect.width === 0 && rect.height === 0) {
+            targetSquare = resolvedTarget ?? active.origin;
+          } else {
+            targetSquare = active.origin;
+          }
+        } else {
+          targetSquare = resolvedTarget;
+        }
+
+        const origin = active.origin;
+        cancelRightDrag();
+        suppressContextMenuRef.current = true;
+        if (targetSquare === null) {
+          suppressNextWindowContextMenu(150);
+          return;
+        }
+
+        if (targetSquare === origin) {
+          latestRef.current.onToggleMarkedSquare?.(origin);
+        } else {
+          latestRef.current.onToggleDrawnArrow?.(origin, targetSquare);
+        }
+      };
+
+      const handlePointerCancel = (e: PointerEvent) => {
+        const active = rightDragSessionRef.current;
+        if (!active || e.pointerId !== active.pointerId) {
+          return;
+        }
+        cancelRightDrag();
+      };
+
+      const handleWindowBlur = () => {
+        cancelRightDrag();
+      };
+
+      window.addEventListener("pointermove", handlePointerMove);
+      window.addEventListener("pointerup", handlePointerUp);
+      window.addEventListener("pointercancel", handlePointerCancel);
+      window.addEventListener("blur", handleWindowBlur);
+
+      cleanupWindowRightDragRef.current = () => {
+        window.removeEventListener("pointermove", handlePointerMove);
+        window.removeEventListener("pointerup", handlePointerUp);
+        window.removeEventListener("pointercancel", handlePointerCancel);
+        window.removeEventListener("blur", handleWindowBlur);
+      };
+    },
+    [cancelRightDrag, suppressNextWindowContextMenu],
   );
 
   const handleSquarePointerDown = (
@@ -597,16 +826,42 @@ const PieceBoard: React.FC = () => {
     squareIndex: number,
     square: string,
   ) => {
-    if (isInputLocked) {
-      return;
-    }
-
-    // Right-click cancels active selection or drag cleanly.
+    // Right-click cancels active selection/drag first; otherwise marks squares or draws arrows.
     if (e.button === 2) {
-      if (selectedSquare !== null || dragSessionRef.current !== null) {
+      if (
+        selectedSquare !== null ||
+        dragSessionRef.current !== null ||
+        (e.buttons & 1) !== 0
+      ) {
         suppressContextMenuRef.current = true;
         cancelActiveDrag(true);
+        return;
       }
+
+      if (
+        visualPromotionMove !== null ||
+        rightDragSessionRef.current !== null
+      ) {
+        return;
+      }
+
+      e.preventDefault();
+      suppressContextMenuRef.current = true;
+
+      try {
+        boardRef.current?.setPointerCapture?.(e.pointerId);
+      } catch {
+        // Ignore synthetic pointer capture failures.
+      }
+
+      startRightDragTracking({
+        pointerId: e.pointerId,
+        origin: square,
+        startX: e.clientX,
+        startY: e.clientY,
+        hasMoved: false,
+        currentTarget: square,
+      });
       return;
     }
 
@@ -615,6 +870,12 @@ const PieceBoard: React.FC = () => {
     }
 
     suppressContextMenuRef.current = false;
+    cancelRightDrag();
+    onClearAnnotations?.();
+
+    if (isInputLocked) {
+      return;
+    }
 
     // Ignore extra simultaneous contacts (e.g. multi-touch second finger).
     if (dragSessionRef.current !== null) {
@@ -694,14 +955,20 @@ const PieceBoard: React.FC = () => {
   };
 
   const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (
-      suppressContextMenuRef.current ||
-      selectedSquare !== null ||
-      dragSessionRef.current !== null
-    ) {
+    if (selectedSquare !== null || dragSessionRef.current !== null) {
       e.preventDefault();
       suppressContextMenuRef.current = false;
       cancelActiveDrag(true);
+      return;
+    }
+
+    if (
+      suppressContextMenuRef.current ||
+      rightDragSessionRef.current !== null ||
+      visualPromotionMove === null
+    ) {
+      e.preventDefault();
+      suppressContextMenuRef.current = false;
     }
   };
 

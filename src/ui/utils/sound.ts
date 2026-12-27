@@ -1,4 +1,5 @@
 import type { GameOver } from "../../api/types";
+import type { LocalTermination } from "../types/types";
 
 export type ChessSoundKind =
   "move" | "capture" | "castle" | "check" | "promotion" | "gameOver";
@@ -202,6 +203,130 @@ function scheduleTone(
   osc.stop(startTime + duration + 0.02);
 }
 
+function scheduleChessSound(ctx: AudioContext, kind: ChessSoundKind): void {
+  const now = ctx.currentTime;
+
+  switch (kind) {
+    case "move": {
+      scheduleWoodTap(ctx, now, {
+        baseFreq: 245,
+        endFreq: 118,
+        filterFreq: 1150,
+        gain: 0.21,
+        duration: 0.055,
+      });
+      break;
+    }
+
+    case "capture": {
+      // Fuller wooden knock with crisp secondary clack
+      scheduleWoodTap(ctx, now, {
+        baseFreq: 190,
+        endFreq: 72,
+        filterFreq: 1500,
+        filterQ: 1.35,
+        gain: 0.27,
+        noiseGain: 0.2,
+        duration: 0.078,
+      });
+      scheduleWoodTap(ctx, now + 0.018, {
+        baseFreq: 310,
+        endFreq: 150,
+        filterFreq: 2050,
+        filterQ: 2.0,
+        gain: 0.11,
+        noiseGain: 0.12,
+        duration: 0.036,
+      });
+      break;
+    }
+
+    case "castle": {
+      // Distinct wooden double-tap (King then Rook)
+      scheduleWoodTap(ctx, now, {
+        baseFreq: 225,
+        endFreq: 105,
+        filterFreq: 1050,
+        gain: 0.2,
+        duration: 0.052,
+      });
+      scheduleWoodTap(ctx, now + 0.095, {
+        baseFreq: 280,
+        endFreq: 138,
+        filterFreq: 1320,
+        gain: 0.21,
+        duration: 0.052,
+      });
+      break;
+    }
+
+    case "check": {
+      // Crisp move tap paired with a restrained alert ping
+      scheduleWoodTap(ctx, now, {
+        baseFreq: 250,
+        endFreq: 120,
+        filterFreq: 1200,
+        gain: 0.18,
+        duration: 0.05,
+      });
+      scheduleTone(ctx, now + 0.008, 880, 0.15, 0.095, "sine");
+      scheduleTone(ctx, now + 0.008, 1318.5, 0.11, 0.04, "triangle");
+      break;
+    }
+
+    case "promotion": {
+      // Wooden placement + bright ascending promotion chime
+      scheduleWoodTap(ctx, now, {
+        baseFreq: 255,
+        endFreq: 125,
+        filterFreq: 1250,
+        gain: 0.18,
+        duration: 0.05,
+      });
+      scheduleTone(ctx, now + 0.01, 523.25, 0.16, 0.085, "triangle");
+      scheduleTone(ctx, now + 0.06, 659.25, 0.17, 0.085, "triangle");
+      scheduleTone(ctx, now + 0.11, 1046.5, 0.22, 0.09, "sine");
+      break;
+    }
+
+    case "gameOver": {
+      // Soft tap + warm muted closing chord
+      scheduleWoodTap(ctx, now, {
+        baseFreq: 215,
+        endFreq: 98,
+        filterFreq: 980,
+        gain: 0.16,
+        duration: 0.055,
+      });
+      const lowpass = ctx.createBiquadFilter();
+      lowpass.type = "lowpass";
+      lowpass.frequency.setValueAtTime(1400, now);
+      lowpass.connect(ctx.destination);
+
+      scheduleTone(ctx, now + 0.02, 261.63, 0.46, 0.075, "triangle", lowpass);
+      scheduleTone(ctx, now + 0.04, 329.63, 0.46, 0.065, "triangle", lowpass);
+      scheduleTone(ctx, now + 0.06, 392.0, 0.48, 0.07, "sine", lowpass);
+      break;
+    }
+  }
+}
+
+/**
+ * Determines whether a termination state transition should trigger the
+ * resignation closing chord.
+ */
+export function shouldPlayResignationSound(
+  prevTermination: LocalTermination | null,
+  nextTermination: LocalTermination | null,
+  soundEnabled: boolean,
+): boolean {
+  return (
+    soundEnabled &&
+    prevTermination === null &&
+    nextTermination?.kind === "resignation"
+  );
+}
+
 /**
  * Synthesizes a subtle wooden chess sound cue via the Web Audio API.
  * Gracefully no-ops and returns false if Web Audio is unavailable.
@@ -214,117 +339,21 @@ export function playChessSound(kind: ChessSoundKind): boolean {
 
   try {
     if (ctx.state === "suspended") {
-      void ctx.resume().catch(() => {
-        // Ignore autoplay policy rejections before first user gesture.
-      });
+      void (async () => {
+        try {
+          await ctx.resume();
+          if (ctx.state === "closed" || sharedAudioContext !== ctx) {
+            return;
+          }
+          scheduleChessSound(ctx, kind);
+        } catch {
+          // Ignore autoplay policy rejections or closed context errors.
+        }
+      })();
+      return true;
     }
 
-    const now = ctx.currentTime;
-
-    switch (kind) {
-      case "move": {
-        scheduleWoodTap(ctx, now, {
-          baseFreq: 245,
-          endFreq: 118,
-          filterFreq: 1150,
-          gain: 0.21,
-          duration: 0.055,
-        });
-        break;
-      }
-
-      case "capture": {
-        // Fuller wooden knock with crisp secondary clack
-        scheduleWoodTap(ctx, now, {
-          baseFreq: 190,
-          endFreq: 72,
-          filterFreq: 1500,
-          filterQ: 1.35,
-          gain: 0.27,
-          noiseGain: 0.2,
-          duration: 0.078,
-        });
-        scheduleWoodTap(ctx, now + 0.018, {
-          baseFreq: 310,
-          endFreq: 150,
-          filterFreq: 2050,
-          filterQ: 2.0,
-          gain: 0.11,
-          noiseGain: 0.12,
-          duration: 0.036,
-        });
-        break;
-      }
-
-      case "castle": {
-        // Distinct wooden double-tap (King then Rook)
-        scheduleWoodTap(ctx, now, {
-          baseFreq: 225,
-          endFreq: 105,
-          filterFreq: 1050,
-          gain: 0.2,
-          duration: 0.052,
-        });
-        scheduleWoodTap(ctx, now + 0.095, {
-          baseFreq: 280,
-          endFreq: 138,
-          filterFreq: 1320,
-          gain: 0.21,
-          duration: 0.052,
-        });
-        break;
-      }
-
-      case "check": {
-        // Crisp move tap paired with a restrained alert ping
-        scheduleWoodTap(ctx, now, {
-          baseFreq: 250,
-          endFreq: 120,
-          filterFreq: 1200,
-          gain: 0.18,
-          duration: 0.05,
-        });
-        scheduleTone(ctx, now + 0.008, 880, 0.15, 0.095, "sine");
-        scheduleTone(ctx, now + 0.008, 1318.5, 0.11, 0.04, "triangle");
-        break;
-      }
-
-      case "promotion": {
-        // Wooden placement + bright ascending promotion chime
-        scheduleWoodTap(ctx, now, {
-          baseFreq: 255,
-          endFreq: 125,
-          filterFreq: 1250,
-          gain: 0.18,
-          duration: 0.05,
-        });
-        scheduleTone(ctx, now + 0.01, 523.25, 0.16, 0.085, "triangle");
-        scheduleTone(ctx, now + 0.06, 659.25, 0.17, 0.085, "triangle");
-        scheduleTone(ctx, now + 0.11, 1046.5, 0.22, 0.09, "sine");
-        break;
-      }
-
-      case "gameOver": {
-        // Soft tap + warm muted closing chord
-        scheduleWoodTap(ctx, now, {
-          baseFreq: 215,
-          endFreq: 98,
-          filterFreq: 980,
-          gain: 0.16,
-          duration: 0.055,
-        });
-        const lowpass = ctx.createBiquadFilter();
-        lowpass.type = "lowpass";
-        lowpass.frequency.setValueAtTime(1400, now);
-        lowpass.connect(ctx.destination);
-
-        scheduleTone(ctx, now + 0.02, 261.63, 0.46, 0.075, "triangle", lowpass);
-        scheduleTone(ctx, now + 0.04, 329.63, 0.46, 0.065, "triangle", lowpass);
-        scheduleTone(ctx, now + 0.06, 392.0, 0.48, 0.07, "sine", lowpass);
-        break;
-      }
-    }
-
+    scheduleChessSound(ctx, kind);
     return true;
   } catch {
     return false;

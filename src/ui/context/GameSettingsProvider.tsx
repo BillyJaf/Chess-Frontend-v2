@@ -1,7 +1,22 @@
-import React, { useCallback, useMemo, useReducer } from "react";
+import React, {
+  useCallback,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import type { BotModel } from "../../api/types";
 import type { FailedRequest, PlayerColour } from "../types/types";
-import { GameSettingsContext } from "./GameSettingsContext";
+import {
+  GameSettingsContext,
+  INITIAL_BACKEND_HEALTH,
+  reduceBackendHealthChecking,
+  reduceBackendHealthError,
+  reduceBackendHealthHealthy,
+  reduceBackendHealthOffline,
+  type BackendHealthState,
+  type GameSettings,
+} from "./GameSettingsContext";
 import {
   createInitialGameState,
   gameStateReducer,
@@ -24,6 +39,10 @@ export const GameSettingsProvider: React.FC<{ children: React.ReactNode }> = ({
     undefined,
     createInitialGameState,
   );
+  const [backendHealth, setBackendHealth] = useState<BackendHealthState>(
+    INITIAL_BACKEND_HEALTH,
+  );
+  const retryLastRequestRef = useRef<(() => void) | null>(null);
 
   const startNewGame = useCallback((options?: StartNewGameOptions) => {
     dispatch({ type: "START_NEW_GAME", options });
@@ -72,10 +91,6 @@ export const GameSettingsProvider: React.FC<{ children: React.ReactNode }> = ({
     [],
   );
 
-  const clearFailedRequest = useCallback(() => {
-    dispatch({ type: "CLEAR_FAILED_REQUEST" });
-  }, []);
-
   const retryFailedRequest = useCallback(() => {
     dispatch({ type: "RETRY_LAST_REQUEST" });
   }, []);
@@ -84,6 +99,33 @@ export const GameSettingsProvider: React.FC<{ children: React.ReactNode }> = ({
     useCallback((error) => {
       dispatch({ type: "SET_API_ERROR", error });
     }, []);
+
+  const setBackendChecking = useCallback(() => {
+    setBackendHealth(reduceBackendHealthChecking);
+  }, []);
+
+  const reportBackendHealthy = useCallback(() => {
+    setBackendHealth(reduceBackendHealthHealthy);
+  }, []);
+
+  const reportBackendOffline = useCallback((error: string) => {
+    setBackendHealth((prev) => reduceBackendHealthOffline(prev, error));
+  }, []);
+
+  const reportBackendError = useCallback((err: unknown) => {
+    setBackendHealth((prev) => reduceBackendHealthError(prev, err));
+  }, []);
+
+  const registerRetryLastRequest = useCallback(
+    (handler: (() => void) | null) => {
+      retryLastRequestRef.current = handler;
+    },
+    [],
+  );
+
+  const triggerRetryLastRequest = useCallback(() => {
+    retryLastRequestRef.current?.();
+  }, []);
 
   const { timeline, viewPly, playerColour } = state;
 
@@ -114,42 +156,89 @@ export const GameSettingsProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const canUndo = undoTargetPly !== null;
 
+  const value = useMemo<GameSettings>(
+    () => ({
+      gameId: state.gameId,
+      initialFen: state.initialFen,
+      playerColour: state.playerColour,
+      boardOrientation: state.boardOrientation,
+      botModel: state.botModel,
+      timeline: state.timeline,
+      viewPly: state.viewPly,
+      termination: state.termination,
+      failedRequest: state.failedRequest,
+      retryNonce: state.retryNonce,
+      apiError: state.apiError,
+      backendHealth,
+      currentGameState,
+      displayedEntry,
+      isViewingHistory,
+      gameHistory,
+      undoTargetPly,
+      canUndo,
+      startNewGame,
+      commitPlayerMove,
+      commitBotMove,
+      attachLegalMoves,
+      setBotModel,
+      setBoardOrientation,
+      flipBoard,
+      setViewPly,
+      undoTurn,
+      resign,
+      recordFailedRequest,
+      retryFailedRequest,
+      setApiError,
+      setBackendChecking,
+      reportBackendHealthy,
+      reportBackendOffline,
+      reportBackendError,
+      registerRetryLastRequest,
+      triggerRetryLastRequest,
+    }),
+    [
+      state.gameId,
+      state.initialFen,
+      state.playerColour,
+      state.boardOrientation,
+      state.botModel,
+      state.timeline,
+      state.viewPly,
+      state.termination,
+      state.failedRequest,
+      state.retryNonce,
+      state.apiError,
+      backendHealth,
+      currentGameState,
+      displayedEntry,
+      isViewingHistory,
+      gameHistory,
+      undoTargetPly,
+      canUndo,
+      startNewGame,
+      commitPlayerMove,
+      commitBotMove,
+      attachLegalMoves,
+      setBotModel,
+      setBoardOrientation,
+      flipBoard,
+      setViewPly,
+      undoTurn,
+      resign,
+      recordFailedRequest,
+      retryFailedRequest,
+      setApiError,
+      setBackendChecking,
+      reportBackendHealthy,
+      reportBackendOffline,
+      reportBackendError,
+      registerRetryLastRequest,
+      triggerRetryLastRequest,
+    ],
+  );
+
   return (
-    <GameSettingsContext.Provider
-      value={{
-        gameId: state.gameId,
-        initialFen: state.initialFen,
-        playerColour: state.playerColour,
-        boardOrientation: state.boardOrientation,
-        botModel: state.botModel,
-        timeline: state.timeline,
-        viewPly: state.viewPly,
-        termination: state.termination,
-        failedRequest: state.failedRequest,
-        retryNonce: state.retryNonce,
-        apiError: state.apiError,
-        currentGameState,
-        displayedEntry,
-        isViewingHistory,
-        gameHistory,
-        undoTargetPly,
-        canUndo,
-        startNewGame,
-        commitPlayerMove,
-        commitBotMove,
-        attachLegalMoves,
-        setBotModel,
-        setBoardOrientation,
-        flipBoard,
-        setViewPly,
-        undoTurn,
-        resign,
-        recordFailedRequest,
-        clearFailedRequest,
-        retryFailedRequest,
-        setApiError,
-      }}
-    >
+    <GameSettingsContext.Provider value={value}>
       {children}
     </GameSettingsContext.Provider>
   );

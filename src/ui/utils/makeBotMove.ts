@@ -22,12 +22,26 @@ export function formatApiError(err: unknown): string {
   return "Could not reach the chess backend.";
 }
 
+export function isBackendConnectivityError(err: unknown): boolean {
+  if (
+    (err instanceof DOMException || err instanceof Error) &&
+    err.name === "AbortError"
+  ) {
+    return false;
+  }
+  if (err instanceof ApiError) {
+    return err.status >= 500;
+  }
+  return true;
+}
+
 export async function makeBotMove(
   fen: string,
   model: BotModel,
   onSuccess: (gamestate: UICurrentGameState) => void,
   onError: (failedRequest: FailedRequest) => void,
   signal?: AbortSignal,
+  onApiError?: (err: unknown) => void,
 ): Promise<void> {
   try {
     const apiBestMove = await fetchBestMove(fen, model, signal);
@@ -41,6 +55,7 @@ export async function makeBotMove(
     if (signal?.aborted) {
       return;
     }
+    onApiError?.(err);
     onError({
       kind: "bot_move",
       fen,
@@ -54,6 +69,7 @@ export async function loadLegalMovesForPosition(
   onSuccess: (legalMoves: LegalMoves, gameOver: GameOver | null) => void,
   onError: (failedRequest: FailedRequest) => void,
   signal?: AbortSignal,
+  onApiError?: (err: unknown) => void,
 ): Promise<void> {
   try {
     const legalMovesResponse = await fetchLegalMoves(fen, signal);
@@ -66,6 +82,7 @@ export async function loadLegalMovesForPosition(
     if (signal?.aborted) {
       return;
     }
+    onApiError?.(err);
     onError({
       kind: "legal_moves",
       fen,
@@ -80,6 +97,7 @@ export async function fetchHintMove(
   onSuccess: (hint: HintSuggestion) => void,
   onError: (message: string) => void,
   signal?: AbortSignal,
+  onApiError?: (err: unknown) => void,
 ): Promise<void> {
   try {
     const bestMoveResponse = await fetchBestMove(fen, model, signal);
@@ -94,6 +112,7 @@ export async function fetchHintMove(
     if (signal?.aborted) {
       return;
     }
+    onApiError?.(err);
     onError(formatApiError(err));
   }
 }
@@ -105,6 +124,7 @@ export interface LoadInitialPositionParams {
   onLegalMoves: (legalMoves: LegalMoves, gameOver: GameOver | null) => void;
   onBotMove: (gamestate: UICurrentGameState) => void;
   onError: (failedRequest: FailedRequest) => void;
+  onApiError?: (err: unknown) => void;
   onBotThinkingChange?: (thinking: boolean) => void;
   signal?: AbortSignal;
 }
@@ -116,6 +136,7 @@ export async function loadInitialPosition({
   onLegalMoves,
   onBotMove,
   onError,
+  onApiError,
   onBotThinkingChange,
   signal,
 }: LoadInitialPositionParams): Promise<void> {
@@ -168,6 +189,7 @@ export async function loadInitialPosition({
     if (signal?.aborted) {
       return;
     }
+    onApiError?.(err);
     onError({
       kind: "initial",
       fen,

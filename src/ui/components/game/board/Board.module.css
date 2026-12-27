@@ -1,7 +1,8 @@
 .board {
   position: relative;
   width: var(--board-size);
-  height: var(--board-size);
+  max-width: 100%;
+  height: auto;
   aspect-ratio: 1 / 1;
   border-radius: 8px;
   overflow: hidden;

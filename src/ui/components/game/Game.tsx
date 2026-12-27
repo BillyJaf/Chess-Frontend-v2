@@ -1,5 +1,6 @@
-import { Alert, IconButton, Snackbar } from "@mui/material";
+import { Alert, Fade, IconButton, Snackbar } from "@mui/material";
 import { CircleAlert, X } from "lucide-react";
+import { useState } from "react";
 import Board from "./board/Board";
 import PlayerStrip from "./board/PlayerStrip";
 import GameOverModal from "./gameOver/GameOverModal";
@@ -8,6 +9,7 @@ import GameSidebar from "./panels/GameSidebar";
 import { useGameSettings } from "../../context/GameSettingsContext";
 import { useGameVisuals } from "../../context/GameVisualsContext";
 import { oppositeColour } from "../../context/gameState";
+import { useBeforeUnloadGuard } from "../../hooks/useBeforeUnloadGuard";
 import { useChessShortcuts } from "../../hooks/useChessShortcuts";
 
 export interface GameProps {
@@ -22,6 +24,7 @@ const Game: React.FC<GameProps> = ({ onOpenNewGame, onOpenShortcuts }) => {
     setApiError,
     boardOrientation,
     timeline,
+    termination,
     displayedEntry,
     canUndo,
     flipBoard,
@@ -33,13 +36,24 @@ const Game: React.FC<GameProps> = ({ onOpenNewGame, onOpenShortcuts }) => {
     hintMove,
     hintLoading,
     canRequestHint,
-    requestHint,
+    toggleHint,
     clearHint,
     undoMove,
   } = useGameVisuals();
 
   const totalPlies = timeline.length - 1;
   const activePly = displayedEntry.ply;
+
+  useBeforeUnloadGuard(timeline.length > 1 && termination === null);
+
+  const isErrorToastOpen = apiError !== null && failedRequest === null;
+  const [displayedApiError, setDisplayedApiError] = useState<string | null>(
+    null,
+  );
+
+  if (isErrorToastOpen && apiError !== displayedApiError) {
+    setDisplayedApiError(apiError);
+  }
 
   useChessShortcuts({
     onReplayPrev: () => {
@@ -71,8 +85,8 @@ const Game: React.FC<GameProps> = ({ onOpenNewGame, onOpenShortcuts }) => {
       }
     },
     onHint: () => {
-      if (canRequestHint && !hintLoading) {
-        requestHint();
+      if (!hintLoading && (hintMove !== null || canRequestHint)) {
+        toggleHint();
       }
     },
     onNewGame: () => {
@@ -85,7 +99,7 @@ const Game: React.FC<GameProps> = ({ onOpenNewGame, onOpenShortcuts }) => {
       if (selectedSquare !== null) {
         setSelectedSquare(null);
       }
-      if (hintMove !== null) {
+      if (hintMove !== null || hintLoading) {
         clearHint();
       }
     },
@@ -96,7 +110,7 @@ const Game: React.FC<GameProps> = ({ onOpenNewGame, onOpenShortcuts }) => {
 
   return (
     <>
-      <GameOverModal />
+      <GameOverModal onOpenNewGame={onOpenNewGame} />
       <main className={styles.workspace}>
         <div className={styles.stage}>
           <section className={styles.boardColumn} aria-label="Chessboard">
@@ -109,14 +123,26 @@ const Game: React.FC<GameProps> = ({ onOpenNewGame, onOpenShortcuts }) => {
             />
           </section>
           <aside className={styles.sidebar} aria-label="Game status and moves">
-            <GameSidebar />
+            <GameSidebar onOpenNewGame={onOpenNewGame} />
           </aside>
         </div>
       </main>
       <Snackbar
-        open={apiError !== null && failedRequest === null}
-        onClose={() => setApiError(null)}
+        open={isErrorToastOpen}
+        autoHideDuration={6000}
+        onClose={(_event, reason) => {
+          if (reason === "clickaway") {
+            return;
+          }
+          setApiError(null);
+        }}
         anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+        slots={{ transition: Fade }}
+        slotProps={{
+          transition: {
+            onExited: () => setDisplayedApiError(null),
+          },
+        }}
       >
         <Alert
           severity="error"
@@ -168,7 +194,7 @@ const Game: React.FC<GameProps> = ({ onOpenNewGame, onOpenShortcuts }) => {
             },
           }}
         >
-          {apiError}
+          {displayedApiError}
         </Alert>
       </Snackbar>
     </>

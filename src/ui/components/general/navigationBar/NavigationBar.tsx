@@ -80,10 +80,16 @@ const NavigationBar: React.FC<NavigationBarProps> = ({
             <button
               type="button"
               className={styles.newGameButton}
-              onClick={() => setNewGameOpen(!newGameOpen)}
+              onClick={() => setNewGameOpen(true)}
+              aria-label="New Game"
             >
               <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
-              <span>New Game</span>
+              <span className={styles.newGameLabelFull} aria-hidden="true">
+                New Game
+              </span>
+              <span className={styles.newGameLabelCompact} aria-hidden="true">
+                New
+              </span>
             </button>
           </div>
         </div>

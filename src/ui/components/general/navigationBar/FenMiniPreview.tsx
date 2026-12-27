@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { Box, Typography } from "@mui/material";
 import type { PlayerColour } from "../../../types/types";
-import { pieceImagePath, pieceLabel } from "../../../utils/helpers";
+import { pieceImagePath } from "../../../utils/helpers";
 import { parseFenPlacement } from "../../../utils/presets";
 
 export interface FenMiniPreviewProps {
@@ -89,11 +89,12 @@ const FenMiniPreview: React.FC<FenMiniPreviewProps> = ({
                     justifyContent: "center",
                   }}
                 >
-                  {imagePath && piece && (
+                  {imagePath && (
                     <Box
                       component="img"
                       src={imagePath}
-                      alt={pieceLabel(piece)}
+                      alt=""
+                      aria-hidden="true"
                       draggable={false}
                       sx={{
                         width: "88%",

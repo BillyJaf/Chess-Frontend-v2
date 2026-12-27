@@ -55,3 +55,15 @@
     flex: none;
   }
 }
+
+@media (max-width: 520px) {
+  .stage {
+    margin: 0;
+    padding: 8px;
+    gap: 10px;
+  }
+
+  .boardColumn {
+    gap: 6px;
+  }
+}

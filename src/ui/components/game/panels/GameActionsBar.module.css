@@ -290,6 +290,36 @@
   z-index: 1;
 }
 
+@media (pointer: coarse), (max-width: 640px) {
+  .actionButton,
+  .confirmResignButton,
+  .cancelResignButton {
+    min-height: 44px;
+    height: auto;
+  }
+
+  .exportSplit {
+    min-height: 44px;
+    height: auto;
+  }
+
+  .exportPrimaryButton {
+    min-height: 44px;
+  }
+
+  .exportMenuTrigger {
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 520px) {
+  .actionsBar {
+    padding: 8px 10px 10px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .spinner {
     animation: none;

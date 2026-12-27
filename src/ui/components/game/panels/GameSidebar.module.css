@@ -50,12 +50,12 @@
 
 .statusDotPlayer {
   background-color: var(--focus-ring);
-  box-shadow: 0 0 0 2px rgba(47, 158, 102, 0.24);
+  box-shadow: 0 0 0 2px var(--accent-soft-hover);
 }
 
 .statusDotThinking {
   background-color: var(--accent-primary-hover);
-  box-shadow: 0 0 0 2px rgba(47, 158, 102, 0.26);
+  box-shadow: 0 0 0 2px var(--accent-soft-hover);
   animation: statusPulse 1.35s ease-in-out infinite;
 }
 
@@ -135,19 +135,11 @@
 }
 
 .gameOverWin {
-  background: linear-gradient(
-    180deg,
-    rgba(47, 158, 102, 0.14) 0%,
-    rgba(47, 158, 102, 0.04) 100%
-  );
+  background: linear-gradient(180deg, var(--accent-soft) 0%, transparent 100%);
 }
 
 .gameOverLoss {
-  background: linear-gradient(
-    180deg,
-    rgba(239, 68, 68, 0.12) 0%,
-    rgba(239, 68, 68, 0.03) 100%
-  );
+  background: linear-gradient(180deg, var(--danger-soft) 0%, transparent 100%);
 }
 
 .gameOverDraw {
@@ -176,7 +168,7 @@
 
 .gameOverWin .gameOverIcon {
   background-color: var(--accent-soft);
-  border-color: rgba(47, 158, 102, 0.4);
+  border-color: var(--accent-border);
   color: var(--focus-ring);
 }
 
@@ -227,13 +219,13 @@
 }
 
 .rematchButton {
-  background-color: var(--accent-primary);
+  background-color: var(--accent-button-bg);
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--border-subtle);
 }
 
 .rematchButton:hover {
-  background-color: var(--accent-primary-hover);
+  background-color: var(--accent-button-hover);
 }
 
 .newGameInlineButton {
@@ -289,29 +281,6 @@
   color: var(--danger-text-strong);
 }
 
-.errorCloseButton {
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--danger-text);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition:
-    background-color 140ms ease,
-    color 140ms ease;
-}
-
-.errorCloseButton:hover {
-  background-color: var(--danger-soft-hover);
-  color: var(--danger-text-strong);
-}
-
 .errorMessage {
   margin: 0;
   font-size: 0.78125rem;
@@ -323,28 +292,37 @@
 .errorActions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
-.retryButton {
+.retryButton,
+.undoMoveButton {
   height: 29px;
   padding: 0 11px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--danger-border);
-  background-color: var(--danger-soft-hover);
-  color: var(--danger-text-strong);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   font-family: var(--font-sans);
   font-size: 0.78125rem;
-  font-weight: 600;
+  letter-spacing: -0.01em;
   line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background-color 140ms ease,
-    border-color 140ms ease;
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 100ms ease;
+}
+
+.retryButton {
+  border: 1px solid var(--danger-border);
+  background-color: var(--danger-soft-hover);
+  color: var(--danger-text-strong);
+  font-weight: 600;
 }
 
 .retryButton:hover {
@@ -352,26 +330,21 @@
   border-color: var(--danger-icon);
 }
 
-.dismissButton {
-  height: 29px;
-  padding: 0 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid transparent;
-  background-color: transparent;
-  color: var(--danger-text);
-  font-family: var(--font-sans);
-  font-size: 0.78125rem;
+.undoMoveButton {
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-surface-elevated);
+  color: var(--text-primary);
   font-weight: 500;
-  line-height: 1;
-  cursor: pointer;
-  transition:
-    background-color 140ms ease,
-    color 140ms ease;
 }
 
-.dismissButton:hover {
-  background-color: var(--surface-stripe-hover);
-  color: var(--danger-text-strong);
+.undoMoveButton:hover {
+  background-color: var(--bg-surface-hover);
+  border-color: var(--border-stronger);
+}
+
+.retryButton:active,
+.undoMoveButton:active {
+  transform: translateY(0.5px);
 }
 
 /* Interactive Move List */
@@ -501,14 +474,204 @@
   user-select: none;
 }
 
+/* Compact Mobile Move Ribbon (<= 520px) */
+.moveRibbon {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 52px;
+  padding: 4px 6px 4px 10px;
+  background-color: var(--bg-surface);
+  flex-shrink: 0;
+}
+
+.moveRibbonScroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 2px 0;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.moveRibbonScroll::-webkit-scrollbar {
+  display: none;
+}
+
+.moveRibbonTrack {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 6px;
+}
+
+.moveRibbonEmpty {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.ribbonMoveGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.ribbonMoveNumber {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  user-select: none;
+  margin-right: 1px;
+}
+
+.ribbonMoveButton {
+  min-height: 36px;
+  padding: 4px 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  background-color: var(--surface-stripe);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.ribbonMoveButton:hover {
+  background-color: var(--bg-surface-hover);
+  border-color: var(--border-strong);
+}
+
+.ribbonMoveButton.moveButtonActive {
+  background-color: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-text-strong);
+  font-weight: 600;
+}
+
+.ribbonMoveButton.moveButtonActive:hover {
+  background-color: var(--accent-soft-hover);
+  border-color: var(--accent-primary);
+  color: var(--accent-text-strong);
+}
+
+.moveRibbonToggle {
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.moveRibbonToggle:hover {
+  background-color: var(--bg-surface-hover);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.moveListExpandedHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px 4px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  background-color: var(--surface-stripe);
+  flex-shrink: 0;
+}
+
+.moveListExpandedTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  user-select: none;
+}
+
+.moveListExpandedCount {
+  font-family: var(--font-mono);
+  font-size: 0.71875rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-muted);
+}
+
+.moveListCollapseButton {
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.moveListCollapseButton:hover {
+  background-color: var(--bg-surface-hover);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
 /* Viewing History Banner */
 .historyBanner {
   padding: 7px 12px;
   border-top: 1px solid var(--warning-border);
   background-color: var(--warning-soft);
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   flex-shrink: 0;
 }
@@ -521,6 +684,16 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.historyBannerPly {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--warning-text);
+  text-align: right;
+  white-space: nowrap;
 }
 
 .backToLiveButton {
@@ -593,15 +766,44 @@
 
 /* Accessible focus outlines across all interactive controls */
 .moveButton:focus-visible,
+.ribbonMoveButton:focus-visible,
+.moveRibbonToggle:focus-visible,
+.moveListCollapseButton:focus-visible,
 .transportButton:focus-visible,
 .backToLiveButton:focus-visible,
 .rematchButton:focus-visible,
 .newGameInlineButton:focus-visible,
 .retryButton:focus-visible,
-.dismissButton:focus-visible,
-.errorCloseButton:focus-visible {
+.undoMoveButton:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+@media (pointer: coarse), (max-width: 640px) {
+  .transportButton,
+  .rematchButton,
+  .newGameInlineButton,
+  .retryButton,
+  .undoMoveButton {
+    min-height: 44px;
+    height: 44px;
+  }
+
+  .backToLiveButton {
+    min-height: 44px;
+    height: auto;
+    padding: 0 10px;
+  }
+
+  .moveRow {
+    min-height: 40px;
+  }
+
+  .moveButton,
+  .ellipsisCell,
+  .emptyCell {
+    min-height: 36px;
+  }
 }
 
 @media (max-width: 960px) {
@@ -615,6 +817,26 @@
 
   .emptyState {
     min-height: 88px;
+  }
+}
+
+@media (max-width: 520px) {
+  .ongoingBanner {
+    min-height: 40px;
+    padding: 8px 12px;
+  }
+
+  .historyPanel {
+    max-height: 220px;
+  }
+
+  .historyBanner {
+    padding: 6px 10px;
+    gap: 6px;
+  }
+
+  .transportBar {
+    padding: 8px 10px;
   }
 }
 

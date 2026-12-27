@@ -5,9 +5,9 @@ import type { BotModel } from "../../../../api/types";
 import { useGameSettings } from "../../../context/GameSettingsContext";
 import { useGameVisuals } from "../../../context/GameVisualsContext";
 import type { PlayerColour } from "../../../types/types";
-import { pieceImagePath, pieceLabel } from "../../../utils/helpers";
+import { pieceGroupLabel, pieceImagePath } from "../../../utils/helpers";
 import {
-  computeMaterialSummary,
+  computeMaterialSummaryFromTimeline,
   getSideToMoveFromFen,
 } from "../../../utils/material";
 import styles from "./PlayerStrip.module.css";
@@ -42,6 +42,7 @@ const PlayerStrip: React.FC<PlayerStripProps> = ({ colour, placement }) => {
     initialFen,
     playerColour,
     botModel,
+    timeline,
     displayedEntry,
     isViewingHistory,
     termination,
@@ -90,8 +91,13 @@ const PlayerStrip: React.FC<PlayerStripProps> = ({ colour, placement }) => {
   }, [isBotThinking]);
 
   const material = useMemo(
-    () => computeMaterialSummary(displayedEntry.fen, initialFen),
-    [displayedEntry.fen, initialFen],
+    () =>
+      computeMaterialSummaryFromTimeline(
+        timeline,
+        displayedEntry.ply,
+        initialFen,
+      ),
+    [timeline, displayedEntry.ply, initialFen],
   );
   const sideMaterial = material[colour];
 
@@ -129,7 +135,7 @@ const PlayerStrip: React.FC<PlayerStripProps> = ({ colour, placement }) => {
     }
 
     const isPieceWhite = piece === piece.toUpperCase();
-    const label = pieceLabel(piece);
+    const groupLabel = pieceGroupLabel(piece, count);
     const icons: React.ReactNode[] = [];
 
     for (let i = 0; i < count; i++) {
@@ -140,7 +146,8 @@ const PlayerStrip: React.FC<PlayerStripProps> = ({ colour, placement }) => {
             isPieceWhite ? styles.pieceWhite : styles.pieceBlack
           }`}
           src={imagePath}
-          alt={label}
+          alt=""
+          aria-hidden="true"
           draggable={false}
         />,
       );
@@ -150,6 +157,8 @@ const PlayerStrip: React.FC<PlayerStripProps> = ({ colour, placement }) => {
       <span
         key={`${piece}-group`}
         className={styles.pieceGroup}
+        role="img"
+        aria-label={groupLabel || undefined}
         data-captured-piece={piece}
         data-captured-count={count}
       >
@@ -281,7 +290,7 @@ const PlayerStrip: React.FC<PlayerStripProps> = ({ colour, placement }) => {
                         bgcolor: "var(--accent-soft)",
                         color: "var(--text-primary)",
                         "&:hover": {
-                          bgcolor: "rgba(47, 158, 102, 0.24)",
+                          bgcolor: "var(--accent-soft-hover)",
                         },
                       },
                     }}
@@ -301,9 +310,7 @@ const PlayerStrip: React.FC<PlayerStripProps> = ({ colour, placement }) => {
             </Menu>
             {isBotThinking && (
               <span className={styles.thinkingPill}>
-                <span role="status" aria-live="polite">
-                  Thinking…
-                </span>
+                <span>Thinking…</span>
                 {showElapsedTimer && (
                   <span
                     className={styles.thinkingTimer}
@@ -325,7 +332,11 @@ const PlayerStrip: React.FC<PlayerStripProps> = ({ colour, placement }) => {
       </div>
 
       <div className={styles.material}>
-        <div className={styles.capturedPieces} aria-label="Captured pieces">
+        <div
+          className={styles.capturedPieces}
+          role="group"
+          aria-label="Captured pieces"
+        >
           {capturedGroups}
         </div>
         {sideMaterial.materialAdvantage > 0 && (

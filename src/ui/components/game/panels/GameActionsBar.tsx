@@ -19,6 +19,7 @@ import styles from "./GameActionsBar.module.css";
 type CopiedKind = "fen" | "pgn";
 
 const EXPORT_MENU_ID = "game-export-menu";
+const CLIPBOARD_COPY_ERROR = "Could not copy to clipboard.";
 
 const GameActionsBar: React.FC = () => {
   const {
@@ -33,13 +34,14 @@ const GameActionsBar: React.FC = () => {
     termination,
     canUndo,
     flipBoard,
+    setApiError,
   } = useGameSettings();
   const {
     hintMove,
     hintSan,
     hintLoading,
     canRequestHint,
-    requestHint,
+    toggleHint,
     undoMove,
     resignGame,
   } = useGameVisuals();
@@ -90,6 +92,14 @@ const GameActionsBar: React.FC = () => {
     };
   }, [confirmingResign]);
 
+  const clearCopiedState = () => {
+    setCopiedKind(null);
+    if (copyTimeoutRef.current !== null) {
+      window.clearTimeout(copyTimeoutRef.current);
+      copyTimeoutRef.current = null;
+    }
+  };
+
   const scheduleCopiedReset = (kind: CopiedKind) => {
     setCopiedKind(kind);
     if (copyTimeoutRef.current !== null) {
@@ -105,9 +115,11 @@ const GameActionsBar: React.FC = () => {
     setExportAnchorEl(null);
     try {
       await navigator.clipboard.writeText(displayedEntry.fen);
+      setApiError((prev) => (prev === CLIPBOARD_COPY_ERROR ? null : prev));
       scheduleCopiedReset("fen");
     } catch {
-      return;
+      clearCopiedState();
+      setApiError(CLIPBOARD_COPY_ERROR);
     }
   };
 
@@ -122,9 +134,11 @@ const GameActionsBar: React.FC = () => {
     });
     try {
       await navigator.clipboard.writeText(pgn);
+      setApiError((prev) => (prev === CLIPBOARD_COPY_ERROR ? null : prev));
       scheduleCopiedReset("pgn");
     } catch {
-      return;
+      clearCopiedState();
+      setApiError(CLIPBOARD_COPY_ERROR);
     }
   };
 
@@ -152,8 +166,8 @@ const GameActionsBar: React.FC = () => {
   let hintTitle: string;
   if (hintLoading) {
     hintTitle = "Finding best move…";
-  } else if (hintSan) {
-    hintTitle = `Suggested move: ${hintSan}`;
+  } else if (hintMove !== null) {
+    hintTitle = hintSan ? `Hide hint · Suggested: ${hintSan}` : "Hide hint";
   } else if (canRequestHint) {
     hintTitle = "Show best move hint";
   } else {
@@ -193,7 +207,8 @@ const GameActionsBar: React.FC = () => {
             hintMove !== null ? styles.hintButtonActive : ""
           }`}
           disabled={!canRequestHint || hintLoading}
-          onClick={requestHint}
+          onClick={toggleHint}
+          aria-pressed={hintMove !== null}
           title={hintTitle}
           aria-label={hintSan ? `Hint: ${hintSan}` : "Hint"}
           aria-busy={hintLoading ? "true" : undefined}

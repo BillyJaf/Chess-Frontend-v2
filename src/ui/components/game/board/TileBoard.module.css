@@ -50,6 +50,20 @@
   pointer-events: none;
 }
 
+.markedOverlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.markedLight {
+  background-color: rgba(235, 97, 80, 0.44);
+}
+
+.markedDark {
+  background-color: rgba(235, 97, 80, 0.52);
+}
+
 .checkOverlay {
   position: absolute;
   inset: 0;

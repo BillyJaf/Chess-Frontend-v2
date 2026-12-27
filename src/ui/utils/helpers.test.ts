@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { startingPosition } from "./constants";
 import {
   fenStringToVisualFen,
-  parseCustomFen,
+  pieceGroupLabel,
   pieceImagePath,
   pieceLabel,
   ranksAndFiles,
@@ -39,12 +39,6 @@ describe("board helpers", () => {
     expect(blackVisual[blackSquares.indexOf("e1")]).toBe("K");
   });
 
-  it("parses empty or whitespace FEN to starting position and trims valid input", () => {
-    expect(parseCustomFen("")).toBe(startingPosition);
-    expect(parseCustomFen("   \t\n ")).toBe(startingPosition);
-    expect(parseCustomFen(`  ${startingPosition}  `)).toBe(startingPosition);
-  });
-
   it("resolves host-agnostic SVG piece image paths and accessible labels", () => {
     expect(pieceImagePath("P")).toBe("/assets/pieces/wP.svg");
     expect(pieceImagePath("Q")).toBe("/assets/pieces/wQ.svg");
@@ -57,5 +51,15 @@ describe("board helpers", () => {
     expect(pieceLabel("K")).toBe("White King");
     expect(pieceLabel("p")).toBe("Black Pawn");
     expect(pieceLabel("X")).toBe("");
+  });
+
+  it("formats singular and plural captured piece group labels", () => {
+    expect(pieceGroupLabel("P", 1)).toBe("1 White Pawn");
+    expect(pieceGroupLabel("P", 3)).toBe("3 White Pawns");
+    expect(pieceGroupLabel("q", 1)).toBe("1 Black Queen");
+    expect(pieceGroupLabel("n", 2)).toBe("2 Black Knights");
+    expect(pieceGroupLabel("P", 0)).toBe("");
+    expect(pieceGroupLabel("P", -2)).toBe("");
+    expect(pieceGroupLabel("X", 2)).toBe("");
   });
 });

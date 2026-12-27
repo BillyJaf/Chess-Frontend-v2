@@ -4,10 +4,22 @@ import {
   playChessSound,
   playMoveSound,
   resetSoundEngine,
+  shouldPlayResignationSound,
   type ChessSoundKind,
 } from "./sound";
 
-function createMockAudioContextClass() {
+interface MockAudioContextOptions {
+  initialState?: AudioContextState;
+  initialCurrentTime?: number;
+  resumeImpl?: (ctx: MockAudioContextInstance) => Promise<void>;
+}
+
+interface MockAudioContextInstance {
+  state: AudioContextState;
+  currentTime: number;
+}
+
+function createMockAudioContextClass(options: MockAudioContextOptions = {}) {
   const createdOscillators: {
     start: ReturnType<typeof vi.fn>;
     stop: ReturnType<typeof vi.fn>;
@@ -16,14 +28,25 @@ function createMockAudioContextClass() {
     start: ReturnType<typeof vi.fn>;
     stop: ReturnType<typeof vi.fn>;
   }[] = [];
-  const resume = vi.fn().mockResolvedValue(undefined);
+  const instances: MockAudioContextInstance[] = [];
+  const resume = vi.fn(function (this: MockAudioContextInstance) {
+    if (options.resumeImpl) {
+      return options.resumeImpl(this);
+    }
+    this.state = "running";
+    return Promise.resolve();
+  });
 
   class MockAudioContext {
-    state: AudioContextState = "running";
-    currentTime = 1.0;
+    state: AudioContextState = options.initialState ?? "running";
+    currentTime = options.initialCurrentTime ?? 1.0;
     sampleRate = 44100;
     destination = {};
     resume = resume;
+
+    constructor() {
+      instances.push(this);
+    }
 
     createOscillator() {
       const osc = {
@@ -83,6 +106,7 @@ function createMockAudioContextClass() {
     MockAudioContext,
     createdOscillators,
     createdBufferSources,
+    instances,
     resume,
   };
 }
@@ -153,5 +177,92 @@ describe("sound classification and Web Audio synthesis", () => {
     const beforeCastleOsc = mock.createdOscillators.length;
     playMoveSound("O-O", null);
     expect(mock.createdOscillators.length - beforeCastleOsc).toBe(2);
+  });
+
+  it("awaits ctx.resume() before scheduling nodes when AudioContext starts suspended", async () => {
+    let resolveResume!: () => void;
+    const resumePromise = new Promise<void>((resolve) => {
+      resolveResume = resolve;
+    });
+
+    const mock = createMockAudioContextClass({
+      initialState: "suspended",
+      initialCurrentTime: 0,
+      resumeImpl: async (ctx) => {
+        await resumePromise;
+        ctx.state = "running";
+        ctx.currentTime = 2.5;
+      },
+    });
+    vi.stubGlobal("window", { AudioContext: mock.MockAudioContext });
+
+    expect(playChessSound("gameOver")).toBe(true);
+    expect(mock.resume).toHaveBeenCalledTimes(1);
+    // Nothing should be scheduled synchronously while resume() is pending.
+    expect(mock.createdOscillators).toHaveLength(0);
+    expect(mock.createdBufferSources).toHaveLength(0);
+
+    resolveResume();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(mock.createdOscillators.length).toBeGreaterThan(0);
+    expect(mock.createdBufferSources.length).toBeGreaterThan(0);
+    // First scheduled node starts at the post-resume currentTime (2.5), not 0.
+    expect(mock.createdOscillators[0].start).toHaveBeenCalledWith(2.5);
+  });
+
+  it("catches ctx.resume() rejections gracefully without scheduling nodes", async () => {
+    const mock = createMockAudioContextClass({
+      initialState: "suspended",
+      resumeImpl: () => Promise.reject(new Error("Autoplay blocked")),
+    });
+    vi.stubGlobal("window", { AudioContext: mock.MockAudioContext });
+
+    expect(playChessSound("move")).toBe(true);
+    expect(mock.resume).toHaveBeenCalledTimes(1);
+
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(mock.createdOscillators).toHaveLength(0);
+    expect(mock.createdBufferSources).toHaveLength(0);
+  });
+
+  it("skips scheduling if AudioContext closes before resume() resolves", async () => {
+    let resolveResume!: () => void;
+    const resumePromise = new Promise<void>((resolve) => {
+      resolveResume = resolve;
+    });
+
+    const mock = createMockAudioContextClass({
+      initialState: "suspended",
+      resumeImpl: () => resumePromise,
+    });
+    vi.stubGlobal("window", { AudioContext: mock.MockAudioContext });
+
+    expect(playChessSound("move")).toBe(true);
+    mock.instances[0].state = "closed";
+
+    resolveResume();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(mock.createdOscillators).toHaveLength(0);
+    expect(mock.createdBufferSources).toHaveLength(0);
+  });
+
+  it("triggers resignation sound only on null -> resignation transition while unmuted", () => {
+    const resignation = { kind: "resignation", winner: "Black" } as const;
+    const checkmate = { kind: "backend", result: "Black" } as const;
+
+    expect(shouldPlayResignationSound(null, resignation, true)).toBe(true);
+    expect(shouldPlayResignationSound(null, resignation, false)).toBe(false);
+    expect(shouldPlayResignationSound(resignation, resignation, true)).toBe(
+      false,
+    );
+    expect(shouldPlayResignationSound(null, checkmate, true)).toBe(false);
+    expect(shouldPlayResignationSound(resignation, null, true)).toBe(false);
+    expect(shouldPlayResignationSound(null, null, true)).toBe(false);
   });
 });

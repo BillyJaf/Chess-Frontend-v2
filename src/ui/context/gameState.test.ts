@@ -1,12 +1,28 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { LegalMoves } from "../types/types";
+import { ApiError } from "../../api/client";
+import type { HintSuggestion, LegalMoves } from "../types/types";
 import { startingPosition } from "../utils/constants";
 import {
   fetchHintMove,
+  isBackendConnectivityError,
   loadInitialPosition,
   loadLegalMovesForPosition,
   makeBotMove,
 } from "../utils/makeBotMove";
+import {
+  INITIAL_BACKEND_HEALTH,
+  reduceBackendHealthChecking,
+  reduceBackendHealthError,
+  reduceBackendHealthHealthy,
+  reduceBackendHealthOffline,
+  type BackendHealthState,
+} from "./GameSettingsContext";
+import {
+  createHintCacheKey,
+  resolveHintToggle,
+  type ActiveHintState,
+  type HintCacheKey,
+} from "./GameVisualsContext";
 import {
   createInitialGameState,
   findUndoTargetPly,
@@ -527,6 +543,154 @@ describe("gameState reducer and selectors", () => {
     expect(selectGameHistory(state)).toEqual(["e4", "e5"]);
   });
 
+  it("preserves blocking failedRequest across non-recovery actions and clears it via undo, retry, resign, or new game", () => {
+    // 1. Initial failure cannot be cleared by UI/settings changes or a no-op undo.
+    let initialFailure = createInitialGameState();
+    initialFailure = gameStateReducer(initialFailure, {
+      type: "RECORD_FAILED_REQUEST",
+      failedRequest: {
+        kind: "initial",
+        fen: startingPosition,
+        message: "Backend offline",
+      },
+      gameId: initialFailure.gameId,
+    });
+    expect(selectCanUndo(initialFailure)).toBe(false);
+
+    initialFailure = gameStateReducer(initialFailure, {
+      type: "SET_API_ERROR",
+      error: null,
+    });
+    initialFailure = gameStateReducer(initialFailure, { type: "FLIP_BOARD" });
+    initialFailure = gameStateReducer(initialFailure, {
+      type: "SET_BOARD_ORIENTATION",
+      orientation: "White",
+    });
+    initialFailure = gameStateReducer(initialFailure, {
+      type: "SET_BOT_MODEL",
+      botModel: "advanced",
+    });
+    initialFailure = gameStateReducer(initialFailure, { type: "UNDO_TURN" });
+    expect(initialFailure.failedRequest).toEqual({
+      kind: "initial",
+      fen: startingPosition,
+      message: "Backend offline",
+    });
+
+    // Resignation or starting a new game clears the blocking initial failure.
+    const resignedInitial = gameStateReducer(initialFailure, {
+      type: "RESIGN",
+    });
+    expect(resignedInitial.failedRequest).toBeNull();
+    expect(resignedInitial.apiError).toBeNull();
+    expect(resignedInitial.termination).toEqual({
+      kind: "resignation",
+      winner: "Black",
+    });
+
+    const restartedInitial = gameStateReducer(initialFailure, {
+      type: "START_NEW_GAME",
+    });
+    expect(restartedInitial.failedRequest).toBeNull();
+    expect(restartedInitial.apiError).toBeNull();
+
+    // 2. bot_move failure persists across non-recovery actions and recovers cleanly via UNDO_TURN.
+    let botFailure = createInitialGameState();
+    botFailure = gameStateReducer(botFailure, {
+      type: "ATTACH_LEGAL_MOVES",
+      input: { ply: 0, legalMoves: SAMPLE_WHITE_OPENING_MOVES },
+    });
+    botFailure = gameStateReducer(botFailure, {
+      type: "COMMIT_PLAYER_MOVE",
+      move: {
+        fen: FEN_AFTER_E4,
+        uciMove: "e2e4",
+        sanMove: "e4",
+        gameOver: null,
+      },
+    });
+    botFailure = gameStateReducer(botFailure, {
+      type: "RECORD_FAILED_REQUEST",
+      failedRequest: {
+        kind: "bot_move",
+        fen: FEN_AFTER_E4,
+        message: "Backend timeout",
+      },
+      gameId: botFailure.gameId,
+    });
+    expect(selectCanUndo(botFailure)).toBe(true);
+    expect(selectCurrentGameState(botFailure).legalMoves).toEqual({});
+
+    // History navigation, orientation, model changes, and clearing apiError keep failedRequest intact.
+    botFailure = gameStateReducer(botFailure, { type: "SET_VIEW_PLY", ply: 0 });
+    botFailure = gameStateReducer(botFailure, { type: "FLIP_BOARD" });
+    botFailure = gameStateReducer(botFailure, {
+      type: "SET_BOT_MODEL",
+      botModel: "beginner",
+    });
+    botFailure = gameStateReducer(botFailure, {
+      type: "SET_API_ERROR",
+      error: null,
+    });
+    expect(botFailure.failedRequest).toEqual({
+      kind: "bot_move",
+      fen: FEN_AFTER_E4,
+      message: "Backend timeout",
+    });
+
+    // Undoing steps back to ply 0, clears failedRequest, and restores cached legal moves.
+    const recoveredByUndo = gameStateReducer(botFailure, { type: "UNDO_TURN" });
+    expect(recoveredByUndo.failedRequest).toBeNull();
+    expect(recoveredByUndo.apiError).toBeNull();
+    expect(recoveredByUndo.viewPly).toBeNull();
+    expect(recoveredByUndo.timeline).toHaveLength(1);
+    expect(selectCurrentGameState(recoveredByUndo).legalMoves).toEqual(
+      SAMPLE_WHITE_OPENING_MOVES,
+    );
+
+    // 3. Post-undo legal_moves failure recovers via retry or attaching legal moves, and clears on resign/new game.
+    let legalMovesFailure = createInitialGameState();
+    legalMovesFailure = gameStateReducer(legalMovesFailure, {
+      type: "RECORD_FAILED_REQUEST",
+      failedRequest: {
+        kind: "legal_moves",
+        fen: startingPosition,
+        message: "Request failed with status 503",
+      },
+      gameId: legalMovesFailure.gameId,
+    });
+
+    const retriedLegalMoves = gameStateReducer(legalMovesFailure, {
+      type: "RETRY_LAST_REQUEST",
+    });
+    expect(retriedLegalMoves.failedRequest).toBeNull();
+    expect(retriedLegalMoves.apiError).toBeNull();
+    expect(retriedLegalMoves.retryNonce).toBe(legalMovesFailure.retryNonce);
+
+    const attachedLegalMoves = gameStateReducer(legalMovesFailure, {
+      type: "ATTACH_LEGAL_MOVES",
+      input: {
+        ply: 0,
+        legalMoves: SAMPLE_WHITE_OPENING_MOVES,
+        gameId: legalMovesFailure.gameId,
+        expectedFen: startingPosition,
+      },
+    });
+    expect(attachedLegalMoves.failedRequest).toBeNull();
+    expect(attachedLegalMoves.apiError).toBeNull();
+    expect(selectCurrentGameState(attachedLegalMoves).legalMoves).toEqual(
+      SAMPLE_WHITE_OPENING_MOVES,
+    );
+
+    expect(
+      gameStateReducer(legalMovesFailure, { type: "RESIGN" }).failedRequest,
+    ).toBeNull();
+    expect(
+      gameStateReducer(legalMovesFailure, { type: "START_NEW_GAME" })
+        .failedRequest,
+    ).toBeNull();
+  });
+
   it("steps back 2 plies on player's turn, 1 ply during bot's turn, and disables undo when no prior player turn exists", () => {
     // White player at ply 0: no prior player turn.
     let state = createInitialGameState({ playerColour: "White" });
@@ -1034,5 +1198,468 @@ describe("initial position and bot move async helpers", () => {
     );
     expect(cancelledSuccess).not.toHaveBeenCalled();
     expect(cancelledError).not.toHaveBeenCalled();
+  });
+});
+
+describe("backend connectivity status classification and transitions", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("classifies network and 5xx errors as connectivity outages while ignoring 4xx and AbortError", () => {
+    expect(isBackendConnectivityError(new TypeError("Failed to fetch"))).toBe(
+      true,
+    );
+    expect(isBackendConnectivityError(new Error("Offline"))).toBe(true);
+    expect(isBackendConnectivityError("unexpected")).toBe(true);
+    expect(isBackendConnectivityError(new ApiError(500, "Server error"))).toBe(
+      true,
+    );
+    expect(
+      isBackendConnectivityError(
+        new ApiError(502, "Request failed with status 502"),
+      ),
+    ).toBe(true);
+    expect(
+      isBackendConnectivityError(new ApiError(503, "Service Unavailable")),
+    ).toBe(true);
+
+    expect(
+      isBackendConnectivityError(new ApiError(400, "Game is already over")),
+    ).toBe(false);
+    expect(isBackendConnectivityError(new ApiError(404, "Not found"))).toBe(
+      false,
+    );
+    expect(isBackendConnectivityError(new ApiError(422, "Invalid FEN"))).toBe(
+      false,
+    );
+    expect(
+      isBackendConnectivityError(new DOMException("Aborted", "AbortError")),
+    ).toBe(false);
+
+    const plainAbort = new Error("Aborted");
+    plainAbort.name = "AbortError";
+    expect(isBackendConnectivityError(plainAbort)).toBe(false);
+  });
+
+  it("transitions shared backend health state and preserves reference stability", () => {
+    let health: BackendHealthState = INITIAL_BACKEND_HEALTH;
+    expect(health).toEqual({ status: "checking" });
+    expect(reduceBackendHealthChecking(health)).toBe(health);
+
+    // Recovering to healthy from checking.
+    health = reduceBackendHealthHealthy(health);
+    expect(health).toEqual({ status: "healthy" });
+    expect(reduceBackendHealthHealthy(health)).toBe(health);
+
+    // 4xx client error does not mark the engine offline.
+    expect(
+      reduceBackendHealthError(health, new ApiError(400, "Invalid FEN")),
+    ).toBe(health);
+
+    // Mid-game 502 marks the engine offline.
+    health = reduceBackendHealthError(
+      health,
+      new ApiError(502, "Request failed with status 502"),
+    );
+    expect(health).toEqual({
+      status: "offline",
+      error: "Request failed with status 502",
+    });
+    expect(
+      reduceBackendHealthOffline(health, "Request failed with status 502"),
+    ).toBe(health);
+
+    // Blank offline error message falls back to default copy.
+    const fallbackOffline = reduceBackendHealthOffline(health, "   ");
+    expect(fallbackOffline).toEqual({
+      status: "offline",
+      error: "Could not reach the chess backend.",
+    });
+
+    // Manual re-check enters checking, and live success recovers to healthy.
+    health = reduceBackendHealthChecking(health);
+    expect(health).toEqual({ status: "checking" });
+    health = reduceBackendHealthHealthy(health);
+    expect(health).toEqual({ status: "healthy" });
+  });
+
+  it("updates backend health from live gameplay API failures and recoveries", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      // 1. Mid-game bot move fails with 502 outage.
+      .mockResolvedValueOnce(new Response("Bad Gateway", { status: 502 }))
+      // 2. Retried bot move succeeds once backend is back.
+      .mockResolvedValueOnce(
+        jsonResponse({
+          game_over: null,
+          uci_move: "e7e5",
+          san_move: "e5",
+          resulting_fen: FEN_AFTER_E4_E5,
+          resulting_legal_moves: [],
+        }),
+      )
+      // 3. Hint fails with 400 (non-outage) -> stays healthy.
+      .mockResolvedValueOnce(jsonResponse({ error: "Invalid FEN" }, 400))
+      // 4. Hint fails with network error -> marks offline.
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      // 5. Fallback /legal_moves succeeds -> recovers to healthy.
+      .mockResolvedValueOnce(
+        jsonResponse({
+          game_over: null,
+          legal_moves: [
+            {
+              uci_move: "e2e4",
+              san_move: "e4",
+              resulting_fen: FEN_AFTER_E4,
+              game_over: null,
+            },
+          ],
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    let health: BackendHealthState = reduceBackendHealthHealthy(
+      INITIAL_BACKEND_HEALTH,
+    );
+
+    // 1. Mid-game 502 on /best_move flips healthy -> offline.
+    await makeBotMove(
+      FEN_AFTER_E4,
+      "intermediate",
+      () => {
+        health = reduceBackendHealthHealthy(health);
+      },
+      () => {},
+      undefined,
+      (err) => {
+        health = reduceBackendHealthError(health, err);
+      },
+    );
+    expect(health).toEqual({
+      status: "offline",
+      error: "Request failed with status 502",
+    });
+
+    // 2. Live gameplay recovery flips offline -> healthy.
+    await makeBotMove(
+      FEN_AFTER_E4,
+      "intermediate",
+      () => {
+        health = reduceBackendHealthHealthy(health);
+      },
+      () => {},
+      undefined,
+      (err) => {
+        health = reduceBackendHealthError(health, err);
+      },
+    );
+    expect(health).toEqual({ status: "healthy" });
+
+    // 3. 400 on hint keeps backend healthy.
+    await fetchHintMove(
+      FEN_AFTER_E4_E5,
+      "intermediate",
+      () => {
+        health = reduceBackendHealthHealthy(health);
+      },
+      () => {},
+      undefined,
+      (err) => {
+        health = reduceBackendHealthError(health, err);
+      },
+    );
+    expect(health).toEqual({ status: "healthy" });
+
+    // 4. Network error on hint marks backend offline.
+    await fetchHintMove(
+      FEN_AFTER_E4_E5,
+      "intermediate",
+      () => {
+        health = reduceBackendHealthHealthy(health);
+      },
+      () => {},
+      undefined,
+      (err) => {
+        health = reduceBackendHealthError(health, err);
+      },
+    );
+    expect(health).toEqual({
+      status: "offline",
+      error: "Could not reach the chess backend (Failed to fetch).",
+    });
+
+    // 5. /legal_moves recovery marks backend healthy again.
+    await loadLegalMovesForPosition(
+      startingPosition,
+      () => {
+        health = reduceBackendHealthHealthy(health);
+      },
+      () => {},
+      undefined,
+      (err) => {
+        health = reduceBackendHealthError(health, err);
+      },
+    );
+    expect(health).toEqual({ status: "healthy" });
+  });
+
+  it("suppresses onApiError when aborted and handles loadInitialPosition fallback errors", async () => {
+    const abortController = new AbortController();
+    abortController.abort();
+    const abortedFetch = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new DOMException("Aborted", "AbortError"));
+    vi.stubGlobal("fetch", abortedFetch);
+
+    const onApiError = vi.fn();
+    await makeBotMove(
+      FEN_AFTER_E4,
+      "intermediate",
+      vi.fn(),
+      vi.fn(),
+      abortController.signal,
+      onApiError,
+    );
+    expect(onApiError).not.toHaveBeenCalled();
+
+    // When /best_move returns 400 on game-over custom FEN and fallback /legal_moves succeeds,
+    // onApiError is not called and onLegalMoves succeeds.
+    const fallbackSuccessFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse({ error: "No Legal Moves." }, 400))
+      .mockResolvedValueOnce(
+        jsonResponse({ game_over: "Black", legal_moves: [] }),
+      );
+    vi.stubGlobal("fetch", fallbackSuccessFetch);
+
+    const onLegalMoves = vi.fn();
+    await loadInitialPosition({
+      fen: FEN_FOOLS_MATE,
+      playerColour: "Black",
+      botModel: "intermediate",
+      onLegalMoves,
+      onBotMove: vi.fn(),
+      onError: vi.fn(),
+      onApiError,
+    });
+    expect(onLegalMoves).toHaveBeenCalledTimes(1);
+    expect(onApiError).not.toHaveBeenCalled();
+
+    // When fallback /legal_moves fails with 503, onApiError receives the 503 ApiError.
+    const fallbackOutageFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse({ error: "No Legal Moves." }, 400))
+      .mockResolvedValueOnce(
+        new Response("Service Unavailable", { status: 503 }),
+      );
+    vi.stubGlobal("fetch", fallbackOutageFetch);
+
+    let health: BackendHealthState = reduceBackendHealthHealthy(
+      INITIAL_BACKEND_HEALTH,
+    );
+    await loadInitialPosition({
+      fen: FEN_FOOLS_MATE,
+      playerColour: "Black",
+      botModel: "intermediate",
+      onLegalMoves: vi.fn(),
+      onBotMove: vi.fn(),
+      onError: vi.fn(),
+      onApiError: (err) => {
+        health = reduceBackendHealthError(health, err);
+      },
+    });
+    expect(health).toEqual({
+      status: "offline",
+      error: "Request failed with status 503",
+    });
+  });
+});
+
+describe("toggleable hint state and per-position in-memory cache", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("hides any visible hint, re-displays cached hints without refetching, and scopes cache by (gameId, ply, fen, botModel)", () => {
+    const cache = new Map<string, HintSuggestion>();
+    const target: HintCacheKey = {
+      gameId: 1,
+      ply: 2,
+      fen: FEN_AFTER_E4_E5,
+      botModel: "intermediate",
+    };
+
+    // Uncached and hidden -> fetch
+    expect(
+      resolveHintToggle({
+        activeHint: null,
+        canRequestHint: true,
+        hintLoading: false,
+        target,
+        cache,
+      }),
+    ).toEqual({ action: "fetch" });
+
+    // In-flight or unavailable turn -> noop
+    expect(
+      resolveHintToggle({
+        activeHint: null,
+        canRequestHint: true,
+        hintLoading: true,
+        target,
+        cache,
+      }),
+    ).toEqual({ action: "noop" });
+    expect(
+      resolveHintToggle({
+        activeHint: null,
+        canRequestHint: false,
+        hintLoading: false,
+        target,
+        cache,
+      }),
+    ).toEqual({ action: "noop" });
+
+    // Store suggestion in cache and display it
+    cache.set(createHintCacheKey(target), { uciMove: "g1f3", sanMove: "Nf3" });
+    const visibleHint: ActiveHintState = {
+      ...target,
+      uciMove: "g1f3",
+      sanMove: "Nf3",
+    };
+
+    // Clicking Hint while visible hides immediately
+    expect(
+      resolveHintToggle({
+        activeHint: visibleHint,
+        canRequestHint: true,
+        hintLoading: false,
+        target,
+        cache,
+      }),
+    ).toEqual({ action: "hide" });
+
+    // Even if botModel changed while a hint is visible, clicking Hint hides it first
+    expect(
+      resolveHintToggle({
+        activeHint: visibleHint,
+        canRequestHint: true,
+        hintLoading: false,
+        target: { ...target, botModel: "advanced" },
+        cache,
+      }),
+    ).toEqual({ action: "hide" });
+
+    // Toggling back on for the same (gameId, ply, fen, botModel) hits cache
+    expect(
+      resolveHintToggle({
+        activeHint: null,
+        canRequestHint: true,
+        hintLoading: false,
+        target,
+        cache,
+      }),
+    ).toEqual({ action: "show_cached", hint: visibleHint });
+
+    // Any change to gameId, ply, fen, or botModel misses the cache and fetches
+    const cacheMissTargets: HintCacheKey[] = [
+      { ...target, gameId: 2 },
+      { ...target, ply: 4 },
+      { ...target, fen: FEN_AFTER_E4 },
+      { ...target, botModel: "advanced" },
+    ];
+    for (const missTarget of cacheMissTargets) {
+      expect(
+        resolveHintToggle({
+          activeHint: null,
+          canRequestHint: true,
+          hintLoading: false,
+          target: missTarget,
+          cache,
+        }),
+      ).toEqual({ action: "fetch" });
+    }
+  });
+
+  it("issues zero duplicate POST /best_move requests across show -> hide -> show on the same position and model", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          game_over: null,
+          uci_move: "g1f3",
+          san_move: "Nf3",
+          resulting_fen: FEN_AFTER_NF3,
+          resulting_legal_moves: [],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          game_over: null,
+          uci_move: "f1c4",
+          san_move: "Bc4",
+          resulting_fen: FEN_AFTER_NF3,
+          resulting_legal_moves: [],
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const cache = new Map<string, HintSuggestion>();
+    const state: { activeHint: ActiveHintState | null } = { activeHint: null };
+
+    const runToggle = async (target: HintCacheKey) => {
+      const decision = resolveHintToggle({
+        activeHint: state.activeHint,
+        canRequestHint: true,
+        hintLoading: false,
+        target,
+        cache,
+      });
+      if (decision.action === "hide") {
+        state.activeHint = null;
+      } else if (decision.action === "show_cached") {
+        state.activeHint = decision.hint;
+      } else if (decision.action === "fetch") {
+        await fetchHintMove(
+          target.fen,
+          target.botModel,
+          (suggestion) => {
+            cache.set(createHintCacheKey(target), suggestion);
+            state.activeHint = { ...target, ...suggestion };
+          },
+          vi.fn(),
+        );
+      }
+    };
+
+    const intermediateTarget: HintCacheKey = {
+      gameId: 1,
+      ply: 2,
+      fen: FEN_AFTER_E4_E5,
+      botModel: "intermediate",
+    };
+
+    // 1st click: fetches and displays Nf3
+    await runToggle(intermediateTarget);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(state.activeHint?.sanMove).toBe("Nf3");
+
+    // 2nd click: hides immediately
+    await runToggle(intermediateTarget);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(state.activeHint).toBeNull();
+
+    // 3rd click: re-displays Nf3 from cache with zero network request
+    await runToggle(intermediateTarget);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(state.activeHint?.sanMove).toBe("Nf3");
+
+    // Hide, switch difficulty to advanced, then click: fetches for new model
+    await runToggle(intermediateTarget);
+    expect(state.activeHint).toBeNull();
+    await runToggle({ ...intermediateTarget, botModel: "advanced" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(state.activeHint?.sanMove).toBe("Bc4");
   });
 });

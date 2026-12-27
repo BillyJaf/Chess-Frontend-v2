@@ -5,8 +5,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import type { BotModel, GameOver } from "../../api/types";
-import type { LegalMoves } from "../types/types";
+import type { HintSuggestion, LegalMoves } from "../types/types";
 import { fenStringToVisualFen } from "../utils/helpers";
 import { getSideToMoveFromFen } from "../utils/material";
 import {
@@ -15,21 +14,22 @@ import {
   loadLegalMovesForPosition,
   makeBotMove,
 } from "../utils/makeBotMove";
-import { playMoveSound } from "../utils/sound";
+import {
+  playChessSound,
+  playMoveSound,
+  shouldPlayResignationSound,
+} from "../utils/sound";
 import { useGameSettings } from "./GameSettingsContext";
-import { GameVisualsContext } from "./GameVisualsContext";
+import {
+  createHintCacheKey,
+  GameVisualsContext,
+  resolveHintToggle,
+  type ActiveHintState,
+  type VisualPosition,
+} from "./GameVisualsContext";
 import { useUiPreferences } from "./UiPreferencesContext";
 
 const EMPTY_LEGAL_MOVES: LegalMoves = {};
-
-interface ActiveHintState {
-  gameId: number;
-  ply: number;
-  fen: string;
-  botModel: BotModel;
-  uciMove: string;
-  sanMove: string;
-}
 
 export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
@@ -54,6 +54,9 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
     recordFailedRequest,
     retryFailedRequest,
     setApiError,
+    reportBackendHealthy,
+    reportBackendError,
+    registerRetryLastRequest,
   } = useGameSettings();
   const { soundEnabled } = useUiPreferences();
 
@@ -65,9 +68,6 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
   );
   const [visualPromotionMove, setVisualPromotionMove] = useState<string | null>(
     null,
-  );
-  const [visualGameOver, setVisualGameOver] = useState<GameOver | null>(
-    termination?.kind === "backend" ? termination.result : null,
   );
 
   const liveEntry = timeline[timeline.length - 1];
@@ -99,28 +99,12 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
     [baseVisualFEN],
   );
 
-  const baseLegalMoves = useMemo(
+  const visualLegalMoves = useMemo(
     () =>
       !isViewingHistory && termination === null && !botThinking
         ? (displayedEntry.legalMoves ?? EMPTY_LEGAL_MOVES)
         : EMPTY_LEGAL_MOVES,
     [displayedEntry.legalMoves, isViewingHistory, termination, botThinking],
-  );
-  const [legalMovesOverride, setLegalMovesOverride] = useState<{
-    base: LegalMoves;
-    value: LegalMoves;
-  } | null>(null);
-
-  const visualLegalMoves =
-    legalMovesOverride !== null && legalMovesOverride.base === baseLegalMoves
-      ? legalMovesOverride.value
-      : baseLegalMoves;
-
-  const setVisualLegalMoves = useCallback(
-    (nextLegalMoves: LegalMoves) => {
-      setLegalMovesOverride({ base: baseLegalMoves, value: nextLegalMoves });
-    },
-    [baseLegalMoves],
   );
 
   const isSelectionLocked =
@@ -167,12 +151,14 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
   const botAbortRef = useRef<AbortController | null>(null);
   const initialAbortRef = useRef<AbortController | null>(null);
   const hintAbortRef = useRef<AbortController | null>(null);
+  const hintCacheRef = useRef<Map<string, HintSuggestion>>(new Map());
   const legalMovesAbortRef = useRef<AbortController | null>(null);
   const latestConfigRef = useRef({ initialFen, playerColour, botModel });
   const soundEnabledRef = useRef(soundEnabled);
   const prevSoundStateRef = useRef({
     gameId,
     timelineLength: timeline.length,
+    termination,
   });
 
   // Keep latest configuration available for gameId / retryNonce effects without
@@ -186,15 +172,27 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [soundEnabled]);
 
   // Trigger synthesized move sound cues strictly from sanMove and gameOver
-  // whenever a new move is committed within the active game.
+  // whenever a new move is committed, or play the closing chord on resignation.
   useEffect(() => {
     const prev = prevSoundStateRef.current;
     prevSoundStateRef.current = {
       gameId,
       timelineLength: timeline.length,
+      termination,
     };
 
     if (prev.gameId !== gameId) {
+      return;
+    }
+
+    if (
+      shouldPlayResignationSound(
+        prev.termination,
+        termination,
+        soundEnabledRef.current,
+      )
+    ) {
+      playChessSound("gameOver");
       return;
     }
 
@@ -204,7 +202,7 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
         playMoveSound(latest.sanMove, latest.gameOver);
       }
     }
-  }, [gameId, timeline]);
+  }, [gameId, timeline, termination]);
 
   const requestLegalMovesForPly = useCallback(
     (targetPly: number, targetFen: string) => {
@@ -216,6 +214,7 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
       void loadLegalMovesForPosition(
         targetFen,
         (legalMoves, gameOver) => {
+          reportBackendHealthy();
           attachLegalMoves({
             ply: targetPly,
             legalMoves,
@@ -228,13 +227,20 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
           recordFailedRequest(failed, activeGameId);
         },
         controller.signal,
+        reportBackendError,
       ).finally(() => {
         if (legalMovesAbortRef.current === controller) {
           legalMovesAbortRef.current = null;
         }
       });
     },
-    [gameId, attachLegalMoves, recordFailedRequest],
+    [
+      gameId,
+      attachLegalMoves,
+      recordFailedRequest,
+      reportBackendHealthy,
+      reportBackendError,
+    ],
   );
 
   const requestBotMove = useCallback(
@@ -256,6 +262,7 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
         targetFen,
         botModel,
         (uiCurrentGameState) => {
+          reportBackendHealthy();
           commitBotMove({
             ...uiCurrentGameState,
             gameId: activeGameId,
@@ -266,6 +273,7 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
           recordFailedRequest(failed, activeGameId);
         },
         controller.signal,
+        reportBackendError,
       ).finally(() => {
         if (botAbortRef.current === controller) {
           botAbortRef.current = null;
@@ -275,7 +283,14 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
         }
       });
     },
-    [botModel, gameId, commitBotMove, recordFailedRequest],
+    [
+      botModel,
+      gameId,
+      commitBotMove,
+      recordFailedRequest,
+      reportBackendHealthy,
+      reportBackendError,
+    ],
   );
 
   const retryLastRequest = useCallback(() => {
@@ -298,6 +313,20 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
     liveEntry.ply,
   ]);
 
+  const retryLastRequestRef = useRef(retryLastRequest);
+  useEffect(() => {
+    retryLastRequestRef.current = retryLastRequest;
+  }, [retryLastRequest]);
+
+  useEffect(() => {
+    registerRetryLastRequest(() => {
+      retryLastRequestRef.current();
+    });
+    return () => {
+      registerRetryLastRequest(null);
+    };
+  }, [registerRetryLastRequest]);
+
   const clearHint = useCallback(() => {
     hintAbortRef.current?.abort();
     hintAbortRef.current = null;
@@ -305,20 +334,35 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
     setHintState(null);
   }, []);
 
-  const requestHint = useCallback(() => {
-    if (!canRequestHint || hintLoading) {
+  const toggleHint = useCallback(() => {
+    const targetPly = liveEntry.ply;
+    const targetFen = liveEntry.fen;
+    const target = {
+      gameId,
+      ply: targetPly,
+      fen: targetFen,
+      botModel,
+    };
+
+    const decision = resolveHintToggle({
+      activeHint,
+      canRequestHint,
+      hintLoading,
+      target,
+      cache: hintCacheRef.current,
+    });
+
+    if (decision.action === "noop") {
       return;
     }
 
-    const targetPly = liveEntry.ply;
-    const targetFen = liveEntry.fen;
+    if (decision.action === "hide") {
+      setHintState(null);
+      return;
+    }
 
-    if (
-      activeHint !== null &&
-      activeHint.botModel === botModel &&
-      activeHint.ply === targetPly &&
-      activeHint.fen === targetFen
-    ) {
+    if (decision.action === "show_cached") {
+      setHintState(decision.hint);
       return;
     }
 
@@ -327,12 +371,15 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
     hintAbortRef.current = controller;
     const activeGameId = gameId;
     const activeModel = botModel;
+    const cacheKey = createHintCacheKey(target);
     setHintLoading(true);
 
     void fetchHintMove(
       targetFen,
       activeModel,
       (suggestion) => {
+        reportBackendHealthy();
+        hintCacheRef.current.set(cacheKey, suggestion);
         setHintState({
           gameId: activeGameId,
           ply: targetPly,
@@ -346,6 +393,7 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
         setApiError(errorMessage);
       },
       controller.signal,
+      reportBackendError,
     ).finally(() => {
       if (hintAbortRef.current === controller) {
         hintAbortRef.current = null;
@@ -363,6 +411,8 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
     botModel,
     gameId,
     setApiError,
+    reportBackendHealthy,
+    reportBackendError,
   ]);
 
   const undoMove = useCallback(() => {
@@ -427,6 +477,7 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
     initialAbortRef.current?.abort();
     hintAbortRef.current?.abort();
     hintAbortRef.current = null;
+    hintCacheRef.current.clear();
     legalMovesAbortRef.current?.abort();
     legalMovesAbortRef.current = null;
     setBotThinking(false);
@@ -447,6 +498,7 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
       playerColour: targetPlayerColour,
       botModel: targetBotModel,
       onLegalMoves: (legalMoves, gameOver) => {
+        reportBackendHealthy();
         attachLegalMoves({
           ply: 0,
           legalMoves,
@@ -456,6 +508,7 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
         });
       },
       onBotMove: (uiCurrentGameState) => {
+        reportBackendHealthy();
         commitBotMove({
           ...uiCurrentGameState,
           gameId,
@@ -465,6 +518,7 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
       onError: (failed) => {
         recordFailedRequest(failed, gameId);
       },
+      onApiError: reportBackendError,
       onBotThinkingChange: setBotThinking,
       signal: controller.signal,
     });
@@ -481,6 +535,8 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
     attachLegalMoves,
     commitBotMove,
     recordFailedRequest,
+    reportBackendHealthy,
+    reportBackendError,
   ]);
 
   // Abort any in-flight hint and clear active hint arrow when moving, undoing,
@@ -503,7 +559,6 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
   // position, orientation, history mode, termination, or botThinking changes.
   useEffect(() => {
     setVisualFenOverride(null);
-    setLegalMovesOverride(null);
     setSelectedSquareState(null);
     setVisualPromotionMove(null);
   }, [
@@ -514,8 +569,7 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
     botThinking,
   ]);
 
-  // Sync game over modal visibility when a game starts or terminates,
-  // and abort any in-flight requests if the game terminates locally.
+  // Abort any in-flight requests and clear transient states when the game terminates.
   useEffect(() => {
     if (termination !== null) {
       botAbortRef.current?.abort();
@@ -530,47 +584,64 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
       setHintLoading(false);
       setHintState(null);
     }
-    setVisualGameOver(
-      termination?.kind === "backend" ? termination.result : null,
-    );
-  }, [gameId, termination]);
+  }, [termination]);
 
   // Cancel any in-flight requests on unmount.
   useEffect(() => {
+    const hintCache = hintCacheRef.current;
     return () => {
       botAbortRef.current?.abort();
       initialAbortRef.current?.abort();
       hintAbortRef.current?.abort();
       legalMovesAbortRef.current?.abort();
+      hintCache.clear();
     };
   }, []);
 
+  const value = useMemo<VisualPosition>(
+    () => ({
+      visualFEN,
+      setVisualFEN,
+      visualLegalMoves,
+      selectedSquare,
+      setSelectedSquare,
+      visualPromotionMove,
+      setVisualPromotionMove,
+      requestBotMove,
+      retryLastRequest,
+      botThinking,
+      hintMove,
+      hintSan,
+      hintLoading,
+      canRequestHint,
+      toggleHint,
+      clearHint,
+      undoMove,
+      resignGame,
+    }),
+    [
+      visualFEN,
+      setVisualFEN,
+      visualLegalMoves,
+      selectedSquare,
+      setSelectedSquare,
+      visualPromotionMove,
+      requestBotMove,
+      retryLastRequest,
+      botThinking,
+      hintMove,
+      hintSan,
+      hintLoading,
+      canRequestHint,
+      toggleHint,
+      clearHint,
+      undoMove,
+      resignGame,
+    ],
+  );
+
   return (
-    <GameVisualsContext.Provider
-      value={{
-        visualFEN,
-        setVisualFEN,
-        visualLegalMoves,
-        setVisualLegalMoves,
-        selectedSquare,
-        setSelectedSquare,
-        visualPromotionMove,
-        setVisualPromotionMove,
-        visualGameOver,
-        setVisualGameOver,
-        requestBotMove,
-        retryLastRequest,
-        botThinking,
-        hintMove,
-        hintSan,
-        hintLoading,
-        canRequestHint,
-        requestHint,
-        clearHint,
-        undoMove,
-        resignGame,
-      }}
-    >
+    <GameVisualsContext.Provider value={value}>
       {children}
     </GameVisualsContext.Provider>
   );

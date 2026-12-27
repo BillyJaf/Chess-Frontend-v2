@@ -1,97 +1,109 @@
 import { Tooltip } from "@mui/material";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { healthCheck } from "../../../../api/client";
+import { useGameSettings } from "../../../context/GameSettingsContext";
 import { formatApiError } from "../../../utils/makeBotMove";
 import styles from "./NavigationBar.module.css";
 
-type BackendHealthState =
-  | { status: "checking" }
-  | { status: "healthy" }
-  | { status: "offline"; error: string };
-
 const BackendStatusPill: React.FC = () => {
-  const [health, setHealth] = useState<BackendHealthState>({
-    status: "checking",
-  });
+  const {
+    backendHealth,
+    setBackendChecking,
+    reportBackendHealthy,
+    reportBackendOffline,
+    triggerRetryLastRequest,
+  } = useGameSettings();
   const controllerRef = useRef<AbortController | null>(null);
 
-  const runHealthCheck = useCallback((markChecking: boolean) => {
-    controllerRef.current?.abort();
-    const controller = new AbortController();
-    controllerRef.current = controller;
+  const runHealthCheck = useCallback(
+    (markChecking: boolean, retryFailedOnSuccess: boolean) => {
+      controllerRef.current?.abort();
+      const controller = new AbortController();
+      controllerRef.current = controller;
 
-    if (markChecking) {
-      setHealth({ status: "checking" });
-    }
+      if (markChecking) {
+        setBackendChecking();
+      }
 
-    void healthCheck(controller.signal)
-      .then((response) => {
-        if (controller.signal.aborted) {
-          return;
-        }
-        if (response?.status === "ok") {
-          setHealth({ status: "healthy" });
-        } else {
-          setHealth({
-            status: "offline",
-            error: "Chess engine returned an unexpected health status.",
-          });
-        }
-      })
-      .catch((err: unknown) => {
-        if (controller.signal.aborted) {
-          return;
-        }
-        setHealth({
-          status: "offline",
-          error: formatApiError(err),
+      void healthCheck(controller.signal)
+        .then((response) => {
+          if (controller.signal.aborted) {
+            return;
+          }
+          if (response?.status === "ok") {
+            reportBackendHealthy();
+            if (retryFailedOnSuccess) {
+              triggerRetryLastRequest();
+            }
+          } else {
+            reportBackendOffline(
+              "Chess engine returned an unexpected health status.",
+            );
+          }
+        })
+        .catch((err: unknown) => {
+          if (controller.signal.aborted) {
+            return;
+          }
+          reportBackendOffline(formatApiError(err));
+        })
+        .finally(() => {
+          if (controllerRef.current === controller) {
+            controllerRef.current = null;
+          }
         });
-      })
-      .finally(() => {
-        if (controllerRef.current === controller) {
-          controllerRef.current = null;
-        }
-      });
-  }, []);
+    },
+    [
+      setBackendChecking,
+      reportBackendHealthy,
+      reportBackendOffline,
+      triggerRetryLastRequest,
+    ],
+  );
 
   useEffect(() => {
-    runHealthCheck(false);
+    runHealthCheck(false, false);
     return () => {
       controllerRef.current?.abort();
       controllerRef.current = null;
     };
   }, [runHealthCheck]);
 
-  const isChecking = health.status === "checking";
+  const isChecking = backendHealth.status === "checking";
 
   const handleClick = () => {
     if (isChecking) {
       return;
     }
-    runHealthCheck(true);
+    const shouldRetryFailed = backendHealth.status === "offline";
+    runHealthCheck(true, shouldRetryFailed);
   };
 
-  let label: string;
+  let fullLabel: string;
+  let compactLabel: string;
   let tooltip: string;
   let pillStateClass: string;
   let dotStateClass: string;
 
-  switch (health.status) {
+  switch (backendHealth.status) {
     case "checking":
-      label = "Connecting…";
+      fullLabel = "Connecting…";
+      compactLabel = "Wait…";
       tooltip = "Checking chess engine availability…";
       pillStateClass = styles.statusChecking;
       dotStateClass = styles.dotChecking;
       break;
     case "healthy":
-      label = "Engine Ready";
+      fullLabel = "Engine Ready";
+      compactLabel = "Ready";
       tooltip = "Chess engine is online. Click to re-check.";
       pillStateClass = styles.statusHealthy;
       dotStateClass = styles.dotHealthy;
       break;
     case "offline": {
-      label = "Engine Offline — Retry";
-      const normalizedError = health.error.replace(/\.+$/, "");
+      fullLabel = "Engine Offline — Retry";
+      compactLabel = "Retry";
+      const normalizedError = backendHealth.error.replace(/\.+$/, "");
       tooltip = `${normalizedError}. Click to retry.`;
       pillStateClass = styles.statusOffline;
       dotStateClass = styles.dotOffline;
@@ -105,15 +117,28 @@ const BackendStatusPill: React.FC = () => {
         type="button"
         className={`${styles.statusPill} ${pillStateClass}`}
         onClick={handleClick}
+        aria-label={fullLabel}
         aria-busy={isChecking}
-        data-backend-status={health.status}
+        data-backend-status={backendHealth.status}
       >
         <span
           className={`${styles.statusDot} ${dotStateClass}`}
           aria-hidden="true"
         />
-        <span className={styles.statusText} aria-live="polite">
-          {label}
+        <span
+          className={`${styles.statusText} ${styles.statusTextFull}`}
+          aria-hidden="true"
+        >
+          {fullLabel}
+        </span>
+        <span
+          className={`${styles.statusText} ${styles.statusTextCompact}`}
+          aria-hidden="true"
+        >
+          {compactLabel}
+        </span>
+        <span className={styles.srOnly} aria-live="polite">
+          {fullLabel}
         </span>
       </button>
     </Tooltip>

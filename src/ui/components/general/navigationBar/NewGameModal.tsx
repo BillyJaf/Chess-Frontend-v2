@@ -112,10 +112,10 @@ const segmentedGroupStyle = {
     "&.Mui-selected": {
       backgroundColor: "var(--accent-soft)",
       color: "var(--text-primary)",
-      border: "1px solid rgba(47, 158, 102, 0.55)",
+      border: "1px solid var(--accent-border)",
       fontWeight: 600,
       "&:hover": {
-        backgroundColor: "rgba(47, 158, 102, 0.24)",
+        backgroundColor: "var(--accent-soft-hover)",
       },
     },
     "&.Mui-disabled": {
@@ -135,41 +135,49 @@ const NewGameModal: React.FC<ModalOpen> = ({
   modalOpen,
   setModalOpen,
 }: ModalOpen) => {
-  const { playerColour, botModel, initialFen, startNewGame } =
-    useGameSettings();
+  const {
+    playerColour,
+    botModel,
+    initialFen,
+    startNewGame,
+    reportBackendHealthy,
+    reportBackendError,
+  } = useGameSettings();
 
   const initialDraftFen = initialFen === startingPosition ? "" : initialFen;
+  const hasCustomInitialPosition = initialFen !== startingPosition;
 
   const [selectedColour, setSelectedColour] =
     useState<PlayerColourChoice>(playerColour);
   const [selectedModel, setSelectedModel] = useState<BotModel>(botModel);
   const [customFEN, setCustomFEN] = useState<string>(initialDraftFen);
-  const [positionToolsOpen, setPositionToolsOpen] = useState<boolean>(true);
+  const [positionToolsOpen, setPositionToolsOpen] = useState<boolean>(
+    hasCustomInitialPosition,
+  );
   const [validatingFEN, setValidatingFEN] = useState<boolean>(false);
   const [fenError, setFenError] = useState<string | null>(null);
+  const [prevModalOpen, setPrevModalOpen] = useState<boolean>(modalOpen);
   const validateAbortRef = useRef<AbortController | null>(null);
-  const wasOpenRef = useRef<boolean>(false);
 
   // Sync form controls to active game settings whenever the modal opens.
-  useEffect(() => {
-    if (modalOpen && !wasOpenRef.current) {
-      validateAbortRef.current?.abort();
-      validateAbortRef.current = null;
+  if (modalOpen !== prevModalOpen) {
+    setPrevModalOpen(modalOpen);
+    if (modalOpen) {
       setSelectedColour(playerColour);
       setSelectedModel(botModel);
-      setCustomFEN(initialFen === startingPosition ? "" : initialFen);
+      setCustomFEN(initialDraftFen);
       setFenError(null);
       setValidatingFEN(false);
-      setPositionToolsOpen(true);
+      setPositionToolsOpen(hasCustomInitialPosition);
     }
-    wasOpenRef.current = modalOpen;
-  }, [modalOpen, playerColour, botModel, initialFen]);
+  }
 
   useEffect(() => {
     return () => {
       validateAbortRef.current?.abort();
+      validateAbortRef.current = null;
     };
-  }, []);
+  }, [modalOpen]);
 
   const handleClose = () => {
     validateAbortRef.current?.abort();
@@ -248,6 +256,7 @@ const NewGameModal: React.FC<ModalOpen> = ({
       if (controller.signal.aborted) {
         return;
       }
+      reportBackendHealthy();
       const uiValidFen = validateFenResponseToUIValidFen(validateFenResponse);
       if (uiValidFen.valid) {
         setFenError(null);
@@ -264,6 +273,7 @@ const NewGameModal: React.FC<ModalOpen> = ({
       if (controller.signal.aborted) {
         return;
       }
+      reportBackendError(err);
       setFenError(formatApiError(err));
     } finally {
       if (validateAbortRef.current === controller) {
@@ -476,7 +486,7 @@ const NewGameModal: React.FC<ModalOpen> = ({
               cursor: "pointer",
               transition: "background-color 140ms ease",
               "&:hover": {
-                bgcolor: "rgba(255, 255, 255, 0.03)",
+                bgcolor: "var(--surface-stripe-hover)",
               },
               "&:focus-visible": {
                 outline: "2px solid var(--focus-ring)",
@@ -581,7 +591,7 @@ const NewGameModal: React.FC<ModalOpen> = ({
                         px: 1.125,
                         borderRadius: "999px",
                         border: isActive
-                          ? "1px solid rgba(47, 158, 102, 0.55)"
+                          ? "1px solid var(--accent-border)"
                           : "1px solid var(--border-subtle)",
                         bgcolor: isActive
                           ? "var(--accent-soft)"
@@ -599,10 +609,10 @@ const NewGameModal: React.FC<ModalOpen> = ({
                           "background-color 140ms ease, border-color 140ms ease, color 140ms ease",
                         "&:hover:not(:disabled)": {
                           bgcolor: isActive
-                            ? "rgba(47, 158, 102, 0.24)"
+                            ? "var(--accent-soft-hover)"
                             : "var(--bg-surface-hover)",
                           borderColor: isActive
-                            ? "rgba(47, 158, 102, 0.7)"
+                            ? "var(--accent-primary)"
                             : "var(--border-strong)",
                           color: "var(--text-primary)",
                         },
@@ -805,8 +815,8 @@ const NewGameModal: React.FC<ModalOpen> = ({
                         "&.Mui-focused": {
                           boxShadow:
                             fenError !== null
-                              ? "0 0 0 3px rgba(239, 68, 68, 0.16)"
-                              : "0 0 0 3px rgba(47, 158, 102, 0.18)",
+                              ? "0 0 0 3px var(--danger-soft)"
+                              : "0 0 0 3px var(--accent-soft)",
                         },
                         "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
                           borderColor:
@@ -858,11 +868,14 @@ const NewGameModal: React.FC<ModalOpen> = ({
             fontWeight: 600,
             letterSpacing: "-0.01em",
             boxShadow: "none",
-            border: "1px solid rgba(255, 255, 255, 0.08)",
+            border: "1px solid var(--border-subtle)",
             gap: 1,
+            "&:not(.Mui-disabled)": {
+              bgcolor: "var(--accent-button-bg)",
+            },
             "&:hover": {
-              bgcolor: "var(--accent-primary-hover)",
-              boxShadow: "0 2px 12px rgba(47, 158, 102, 0.3)",
+              bgcolor: "var(--accent-button-hover)",
+              boxShadow: "0 2px 12px var(--accent-soft-hover)",
             },
           }}
         >

@@ -6,7 +6,11 @@ import { useUiPreferences } from "../../../context/UiPreferencesContext";
 import { computeSquareHighlights } from "../../../utils/boardHighlights";
 import { ranksAndFiles } from "../../../utils/helpers";
 
-const TileBoard: React.FC = () => {
+export interface TileBoardProps {
+  markedSquares?: ReadonlySet<string>;
+}
+
+const TileBoard: React.FC<TileBoardProps> = ({ markedSquares }) => {
   const { visualLegalMoves, selectedSquare, hintMove } = useGameVisuals();
   const { boardOrientation, displayedEntry } = useGameSettings();
   const { showCoordinates, showLegalMoves } = useUiPreferences();
@@ -33,6 +37,7 @@ const TileBoard: React.FC = () => {
       const isCheckKing = rankFile === highlights.checkKingSquare;
       const isHintSquare =
         rankFile === highlights.hintFrom || rankFile === highlights.hintTo;
+      const isMarked = markedSquares?.has(rankFile) ?? false;
       const legalTargetKind = showLegalMoves
         ? highlights.legalTargets.get(rankFile)
         : undefined;
@@ -54,6 +59,14 @@ const TileBoard: React.FC = () => {
           )}
           {isHintSquare && <div className={styles.hintOverlay} />}
           {isSelectedOrigin && <div className={styles.originOverlay} />}
+          {isMarked && (
+            <div
+              className={`${styles.markedOverlay} ${
+                isLight ? styles.markedLight : styles.markedDark
+              }`}
+              data-marked-square={rankFile}
+            />
+          )}
           {isCheckKing && (
             <div className={styles.checkOverlay} data-in-check="true" />
           )}

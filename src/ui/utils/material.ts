@@ -1,9 +1,11 @@
-import type { PlayerColour } from "../types/types";
+import type { HistoryEntry, PlayerColour } from "../types/types";
 import { startingPosition } from "./constants";
 
 export type WhitePieceType = "Q" | "R" | "B" | "N" | "P";
 export type BlackPieceType = "q" | "r" | "b" | "n" | "p";
 export type CapturablePieceType = WhitePieceType | BlackPieceType;
+
+export type MaterialTimelineEntry = Pick<HistoryEntry, "fen" | "sanMove">;
 
 export interface CapturedPieceGroup {
   piece: CapturablePieceType;
@@ -121,6 +123,106 @@ function computeBlackScore(counts: BlackPieceCounts): number {
   return score;
 }
 
+function countTotalWhitePieces(counts: WhitePieceCounts): number {
+  let total = 0;
+  for (const piece of WHITE_PIECE_ORDER) {
+    total += counts[piece];
+  }
+  return total;
+}
+
+function countTotalBlackPieces(counts: BlackPieceCounts): number {
+  let total = 0;
+  for (const piece of BLACK_PIECE_ORDER) {
+    total += counts[piece];
+  }
+  return total;
+}
+
+function toCapturedWhiteGroups(counts: WhitePieceCounts): CapturedPieceGroup[] {
+  const captured: CapturedPieceGroup[] = [];
+  for (const piece of WHITE_PIECE_ORDER) {
+    const count = counts[piece];
+    if (count > 0) {
+      captured.push({ piece, count });
+    }
+  }
+  return captured;
+}
+
+function toCapturedBlackGroups(counts: BlackPieceCounts): CapturedPieceGroup[] {
+  const captured: CapturedPieceGroup[] = [];
+  for (const piece of BLACK_PIECE_ORDER) {
+    const count = counts[piece];
+    if (count > 0) {
+      captured.push({ piece, count });
+    }
+  }
+  return captured;
+}
+
+function buildMaterialSummaryFromCounts(
+  current: BoardPieceCounts,
+  whiteCaptured: CapturedPieceGroup[],
+  blackCaptured: CapturedPieceGroup[],
+): MaterialSummary {
+  const whiteScore = computeWhiteScore(current.white);
+  const blackScore = computeBlackScore(current.black);
+  const balance = whiteScore - blackScore;
+
+  return {
+    White: {
+      // White's strip shows Black's pieces captured by White.
+      capturedPieces: whiteCaptured,
+      materialScore: whiteScore,
+      materialAdvantage: balance > 0 ? balance : 0,
+    },
+    Black: {
+      // Black's strip shows White's pieces captured by Black.
+      capturedPieces: blackCaptured,
+      materialScore: blackScore,
+      materialAdvantage: balance < 0 ? -balance : 0,
+    },
+    balance,
+  };
+}
+
+function inferMovingSideForCapture(
+  prevFen: string,
+  nextFen: string,
+  prevCounts: BoardPieceCounts,
+  nextCounts: BoardPieceCounts,
+): PlayerColour | null {
+  const sideBefore = getSideToMoveFromFen(prevFen);
+  if (sideBefore !== null) {
+    return sideBefore;
+  }
+
+  const sideAfter = getSideToMoveFromFen(nextFen);
+  if (sideAfter !== null) {
+    return sideAfter === "White" ? "Black" : "White";
+  }
+
+  // Fallback for placement-only FENs without an active-color field:
+  // on any legal capture (including promotion captures), the capturing side's
+  // total piece count stays constant while the opponent's drops.
+  const whiteDelta =
+    countTotalWhitePieces(prevCounts.white) -
+    countTotalWhitePieces(nextCounts.white);
+  const blackDelta =
+    countTotalBlackPieces(prevCounts.black) -
+    countTotalBlackPieces(nextCounts.black);
+
+  if (blackDelta > 0 && whiteDelta <= 0) {
+    return "White";
+  }
+  if (whiteDelta > 0 && blackDelta <= 0) {
+    return "Black";
+  }
+
+  return null;
+}
+
 function computeCapturedWhitePieces(
   baseline: WhitePieceCounts,
   current: WhitePieceCounts,
@@ -185,25 +287,79 @@ export function computeMaterialSummary(
       : countPiecesFromFen(initialFen);
   const current = countPiecesFromFen(displayedFen);
 
-  const whiteScore = computeWhiteScore(current.white);
-  const blackScore = computeBlackScore(current.black);
-  const balance = whiteScore - blackScore;
+  return buildMaterialSummaryFromCounts(
+    current,
+    computeCapturedBlackPieces(baseline.black, current.black),
+    computeCapturedWhitePieces(baseline.white, current.white),
+  );
+}
 
-  return {
-    White: {
-      // White's strip shows Black's pieces captured by White.
-      capturedPieces: computeCapturedBlackPieces(baseline.black, current.black),
-      materialScore: whiteScore,
-      materialAdvantage: balance > 0 ? balance : 0,
-    },
-    Black: {
-      // Black's strip shows White's pieces captured by Black.
-      capturedPieces: computeCapturedWhitePieces(baseline.white, current.white),
-      materialScore: blackScore,
-      materialAdvantage: balance < 0 ? -balance : 0,
-    },
-    balance,
-  };
+/**
+ * Computes each side's captured opponent pieces (sorted Q, R, B, N, P) by
+ * walking timeline[1..displayedPly] and diffing opponent piece counts on
+ * capture plies (naturally handling en passant, promotions, and promotion
+ * captures), while computing on-board material advantage directly from the
+ * displayed FEN.
+ */
+export function computeMaterialSummaryFromTimeline(
+  timeline: readonly MaterialTimelineEntry[],
+  displayedPly: number,
+  initialFen: string = startingPosition,
+): MaterialSummary {
+  if (timeline.length === 0) {
+    return buildMaterialSummaryFromCounts(
+      countPiecesFromFen(initialFen),
+      [],
+      [],
+    );
+  }
+
+  const endPly = Number.isNaN(displayedPly)
+    ? 0
+    : Math.max(0, Math.min(Math.floor(displayedPly), timeline.length - 1));
+
+  const capturedByWhite = createEmptyBlackCounts();
+  const capturedByBlack = createEmptyWhiteCounts();
+
+  for (let i = 1; i <= endPly; i++) {
+    const entry = timeline[i];
+    if (!entry.sanMove?.includes("x")) {
+      continue;
+    }
+
+    const prevFen = timeline[i - 1].fen;
+    const nextFen = entry.fen;
+    const prevCounts = countPiecesFromFen(prevFen);
+    const nextCounts = countPiecesFromFen(nextFen);
+    const movingSide = inferMovingSideForCapture(
+      prevFen,
+      nextFen,
+      prevCounts,
+      nextCounts,
+    );
+
+    if (movingSide === "White") {
+      for (const piece of BLACK_PIECE_ORDER) {
+        const lost = prevCounts.black[piece] - nextCounts.black[piece];
+        if (lost > 0) {
+          capturedByWhite[piece] += lost;
+        }
+      }
+    } else if (movingSide === "Black") {
+      for (const piece of WHITE_PIECE_ORDER) {
+        const lost = prevCounts.white[piece] - nextCounts.white[piece];
+        if (lost > 0) {
+          capturedByBlack[piece] += lost;
+        }
+      }
+    }
+  }
+
+  return buildMaterialSummaryFromCounts(
+    countPiecesFromFen(timeline[endPly].fen),
+    toCapturedBlackGroups(capturedByWhite),
+    toCapturedWhiteGroups(capturedByBlack),
+  );
 }
 
 /**

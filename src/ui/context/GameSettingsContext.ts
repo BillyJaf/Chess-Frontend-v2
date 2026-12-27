@@ -8,12 +8,60 @@ import type {
   PlayerColour,
   UICurrentGameState,
 } from "../types/types";
+import {
+  formatApiError,
+  isBackendConnectivityError,
+} from "../utils/makeBotMove";
 import type {
   AttachLegalMovesInput,
   CommitBotMoveInput,
   CommitPlayerMoveInput,
   StartNewGameOptions,
 } from "./gameState";
+
+export type BackendHealthStatus = "checking" | "healthy" | "offline";
+
+export type BackendHealthState =
+  | { status: "checking" }
+  | { status: "healthy" }
+  | { status: "offline"; error: string };
+
+export const INITIAL_BACKEND_HEALTH: BackendHealthState = {
+  status: "checking",
+};
+
+export function reduceBackendHealthChecking(
+  prev: BackendHealthState,
+): BackendHealthState {
+  return prev.status === "checking" ? prev : { status: "checking" };
+}
+
+export function reduceBackendHealthHealthy(
+  prev: BackendHealthState,
+): BackendHealthState {
+  return prev.status === "healthy" ? prev : { status: "healthy" };
+}
+
+export function reduceBackendHealthOffline(
+  prev: BackendHealthState,
+  error: string,
+): BackendHealthState {
+  const normalizedError =
+    error.trim().length > 0 ? error : "Could not reach the chess backend.";
+  return prev.status === "offline" && prev.error === normalizedError
+    ? prev
+    : { status: "offline", error: normalizedError };
+}
+
+export function reduceBackendHealthError(
+  prev: BackendHealthState,
+  err: unknown,
+): BackendHealthState {
+  if (!isBackendConnectivityError(err)) {
+    return prev;
+  }
+  return reduceBackendHealthOffline(prev, formatApiError(err));
+}
 
 export interface GameSettings {
   gameId: number;
@@ -27,6 +75,7 @@ export interface GameSettings {
   failedRequest: FailedRequest | null;
   retryNonce: number;
   apiError: string | null;
+  backendHealth: BackendHealthState;
 
   // Derived selectors:
   currentGameState: UICurrentGameState;
@@ -48,9 +97,14 @@ export interface GameSettings {
   undoTurn: () => void;
   resign: () => void;
   recordFailedRequest: (failedRequest: FailedRequest, gameId?: number) => void;
-  clearFailedRequest: () => void;
   retryFailedRequest: () => void;
   setApiError: React.Dispatch<React.SetStateAction<string | null>>;
+  setBackendChecking: () => void;
+  reportBackendHealthy: () => void;
+  reportBackendOffline: (error: string) => void;
+  reportBackendError: (err: unknown) => void;
+  registerRetryLastRequest: (handler: (() => void) | null) => void;
+  triggerRetryLastRequest: () => void;
 }
 
 export const GameSettingsContext = createContext<GameSettings | undefined>(

@@ -8,19 +8,12 @@ export function createAppTheme(mode: AppThemeMode): Theme {
   return createTheme({
     palette: {
       mode,
-      primary: isLight
-        ? {
-            main: "#248554",
-            light: "#2F9E66",
-            dark: "#1E7046",
-            contrastText: "#FFFFFF",
-          }
-        : {
-            main: "#2F9E66",
-            light: "#36B374",
-            dark: "#247D50",
-            contrastText: "#FFFFFF",
-          },
+      primary: {
+        main: "#248554",
+        light: "#2F9E66",
+        dark: "#1E7046",
+        contrastText: "#FFFFFF",
+      },
       error: {
         main: isLight ? "#DC2626" : "#EF4444",
       },
@@ -37,12 +30,12 @@ export function createAppTheme(mode: AppThemeMode): Theme {
         ? {
             primary: "#1C1917",
             secondary: "#57534E",
-            disabled: "#78716C",
+            disabled: "#635E59",
           }
         : {
             primary: "#F3F4F6",
             secondary: "#9CA3AF",
-            disabled: "#6B7280",
+            disabled: "#8B93A1",
           },
       divider: isLight ? "rgba(28, 25, 23, 0.1)" : "rgba(255, 255, 255, 0.08)",
       action: isLight
@@ -93,8 +86,11 @@ export function createAppTheme(mode: AppThemeMode): Theme {
             fontWeight: 500,
           },
           containedPrimary: {
+            "&:not(.Mui-disabled)": {
+              backgroundColor: "var(--accent-button-bg)",
+            },
             "&:hover": {
-              backgroundColor: "var(--accent-primary-hover)",
+              backgroundColor: "var(--accent-button-hover)",
             },
           },
         },
@@ -136,17 +132,6 @@ export function createAppTheme(mode: AppThemeMode): Theme {
               borderColor: "var(--accent-primary)",
               zIndex: 1,
             },
-          },
-        },
-      },
-      MuiAppBar: {
-        styleOverrides: {
-          root: {
-            backgroundImage: "none",
-            backgroundColor: "var(--bg-surface)",
-            color: "var(--text-primary)",
-            borderBottom: "1px solid var(--border-subtle)",
-            boxShadow: "none",
           },
         },
       },

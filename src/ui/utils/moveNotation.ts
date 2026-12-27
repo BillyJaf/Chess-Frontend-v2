@@ -129,6 +129,76 @@ export function buildMoveRows(
   return rows;
 }
 
+export interface HistoryBannerParts {
+  moveLabel: string;
+  plyLabel: string;
+}
+
+/**
+ * Formats the history replay banner into move notation and half-move (ply)
+ * progress parts so the ply counter can be anchored in a fixed position.
+ *
+ * Examples:
+ * - ply 0 of 6 -> { moveLabel: "Starting position", plyLabel: "Ply 0 of 6" }
+ * - White move 2. Nf3 (ply 3 of 6) -> { moveLabel: "Viewing 2. Nf3", plyLabel: "Ply 3 of 6" }
+ * - Black move 1... e5 (ply 2 of 6) -> { moveLabel: "Viewing 1... e5", plyLabel: "Ply 2 of 6" }
+ */
+export function formatHistoryBannerParts(
+  moveRows: readonly MoveRow[],
+  activePly: number,
+  totalPlies: number,
+): HistoryBannerParts {
+  const safePly = Math.max(0, activePly);
+  const plyLabel = `Ply ${safePly} of ${totalPlies}`;
+
+  if (safePly === 0) {
+    return {
+      moveLabel: "Starting position",
+      plyLabel,
+    };
+  }
+
+  for (const row of moveRows) {
+    if (row.white !== null && row.white.ply === safePly) {
+      return {
+        moveLabel: `Viewing ${row.moveNumber}. ${row.white.san}`,
+        plyLabel,
+      };
+    }
+    if (row.black !== null && row.black.ply === safePly) {
+      return {
+        moveLabel: `Viewing ${row.moveNumber}... ${row.black.san}`,
+        plyLabel,
+      };
+    }
+  }
+
+  return {
+    moveLabel: "Viewing history",
+    plyLabel,
+  };
+}
+
+/**
+ * Formats the history replay banner label as a single string pairing chess move
+ * notation with explicit half-move (ply) progress.
+ */
+export function formatHistoryBannerLabel(
+  moveRows: readonly MoveRow[],
+  activePly: number,
+  totalPlies: number,
+): string {
+  const { moveLabel, plyLabel } = formatHistoryBannerParts(
+    moveRows,
+    activePly,
+    totalPlies,
+  );
+  if (moveLabel === "Viewing history") {
+    return `Viewing ${plyLabel}`;
+  }
+  return `${moveLabel} (${plyLabel})`;
+}
+
 /**
  * Formats a player-centric game-over summary for the persistent sidebar banner.
  */
