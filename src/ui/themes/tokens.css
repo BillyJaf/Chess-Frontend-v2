@@ -67,7 +67,7 @@
   /* Text */
   --text-primary: #f3f4f6;
   --text-secondary: #9ca3af;
-  --text-muted: #8b93a1;
+  --text-muted: #9098a6;
 
   /* Accent & states */
   --accent-primary: #2f9e66;
@@ -103,9 +103,9 @@
   --snackbar-error-bg: #24161a;
 
   /* Player avatar badges */
-  --avatar-white-bg: rgba(243, 244, 246, 0.12);
-  --avatar-white-border: rgba(243, 244, 246, 0.22);
-  --avatar-white-ink: #f3f4f6;
+  --avatar-white-bg: #f3f4f6;
+  --avatar-white-border: rgba(255, 255, 255, 0.35);
+  --avatar-white-ink: #111318;
   --avatar-black-bg: #111318;
   --avatar-black-border: rgba(255, 255, 255, 0.16);
   --avatar-black-ink: #9ca3af;
@@ -164,7 +164,7 @@
   --warning-soft: rgba(217, 119, 6, 0.1);
   --warning-border: rgba(217, 119, 6, 0.28);
   --warning-text: #92400e;
-  --warning-text-strong: #b45309;
+  --warning-text-strong: #9a3412;
 
   --danger-soft: rgba(220, 38, 38, 0.08);
   --danger-soft-hover: rgba(220, 38, 38, 0.15);

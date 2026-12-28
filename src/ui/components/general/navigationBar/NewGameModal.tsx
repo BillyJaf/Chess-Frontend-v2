@@ -16,7 +16,7 @@ import { validateFEN } from "../../../../api/client";
 import { validateFenResponseToUIValidFen } from "../../../../api/converters";
 import type { BotModel } from "../../../../api/types";
 import { useGameSettings } from "../../../context/GameSettingsContext";
-import { startingPosition } from "../../../utils/constants";
+import { BOT_MODEL_OPTIONS, startingPosition } from "../../../utils/constants";
 import { formatApiError } from "../../../utils/makeBotMove";
 import {
   findMatchingPreset,
@@ -27,31 +27,6 @@ import {
 } from "../../../utils/presets";
 import FenMiniPreview from "./FenMiniPreview";
 
-const BOT_MODEL_OPTIONS: {
-  value: BotModel;
-  label: string;
-  description: string;
-}[] = [
-  {
-    value: "beginner",
-    label: "Beginner",
-    description:
-      "Best for fast, casual play.\nUnderstands piece positioning, can't see tactics.",
-  },
-  {
-    value: "intermediate",
-    label: "Intermediate",
-    description:
-      "Balanced, tactical play.\nMild tactical foresight, spots your mistakes quickly.",
-  },
-  {
-    value: "advanced",
-    label: "Advanced",
-    description:
-      "Advanced play, takes longer to think.\nSpots obscure tactics, thrives in complex positions.",
-  },
-];
-
 const dialogBackdropStyle = {
   backgroundColor: "var(--backdrop-scrim)",
   backdropFilter: "blur(4px)",
@@ -60,8 +35,8 @@ const dialogBackdropStyle = {
 const dialogPaperStyle = {
   width: "100%",
   maxWidth: 468,
-  maxHeight: "calc(100vh - 32px)",
-  m: 2,
+  maxHeight: { xs: "calc(100vh - 24px)", sm: "calc(100vh - 32px)" },
+  m: { xs: 1.5, sm: 2 },
   bgcolor: "var(--bg-surface-elevated)",
   color: "var(--text-primary)",
   border: "1px solid var(--border-strong)",
@@ -95,14 +70,25 @@ const segmentedGroupStyle = {
     border: "1px solid transparent",
     borderRadius: "7px !important",
     m: "0 !important",
+    minHeight: { xs: 36, sm: "auto" },
     py: 0.875,
-    px: 1.25,
-    fontSize: "0.875rem",
+    px: { xs: 0.75, sm: 1.25 },
+    fontSize: { xs: "0.8125rem", sm: "0.875rem" },
     fontWeight: 500,
     lineHeight: 1.25,
+    whiteSpace: "nowrap",
     color: "var(--text-secondary)",
     backgroundColor: "transparent",
-    gap: 0.875,
+    gap: { xs: 0.5, sm: 0.875 },
+    "& svg": {
+      flexShrink: 0,
+    },
+    "@media (max-width: 359px)": {
+      px: 0.5,
+    },
+    "@media (pointer: coarse)": {
+      minHeight: 36,
+    },
     transition:
       "background-color 150ms ease, color 150ms ease, border-color 150ms ease",
     "&:hover": {
@@ -314,7 +300,7 @@ const NewGameModal: React.FC<ModalOpen> = ({
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          px: 3,
+          px: { xs: 2, sm: 3 },
           py: 2,
           borderBottom: "1px solid var(--border-subtle)",
           flexShrink: 0,
@@ -353,13 +339,16 @@ const NewGameModal: React.FC<ModalOpen> = ({
 
       <Box
         sx={{
-          px: 3,
+          px: { xs: 2, sm: 3 },
           pt: 2.25,
           pb: 2.75,
           display: "flex",
           flexDirection: "column",
           gap: 2.25,
           overflowY: "auto",
+          "& > *": {
+            flexShrink: 0,
+          },
         }}
       >
         <Box>
@@ -477,12 +466,13 @@ const NewGameModal: React.FC<ModalOpen> = ({
               alignItems: "center",
               justifyContent: "space-between",
               gap: 1,
-              px: 1.5,
+              px: { xs: 1.25, sm: 1.5 },
               py: 1.125,
               border: 0,
               bgcolor: "transparent",
               color: "var(--text-primary)",
               fontFamily: "var(--font-sans)",
+              textAlign: "left",
               cursor: "pointer",
               transition: "background-color 140ms ease",
               "&:hover": {
@@ -512,6 +502,7 @@ const NewGameModal: React.FC<ModalOpen> = ({
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 0.875,
+                flexShrink: 0,
               }}
             >
               <Box
@@ -523,6 +514,7 @@ const NewGameModal: React.FC<ModalOpen> = ({
                   fontSize: "0.6875rem",
                   fontWeight: 600,
                   lineHeight: 1.3,
+                  whiteSpace: "nowrap",
                   bgcolor:
                     matchingPreset?.id === "standard"
                       ? "var(--bg-surface-elevated)"
@@ -587,9 +579,15 @@ const NewGameModal: React.FC<ModalOpen> = ({
                       data-preset-id={preset.id}
                       data-preset-active={isActive ? "true" : "false"}
                       sx={{
-                        height: 27,
-                        px: 1.125,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        minHeight: { xs: 36, sm: 27 },
+                        px: { xs: 1.375, sm: 1.125 },
                         borderRadius: "999px",
+                        "@media (pointer: coarse)": {
+                          minHeight: 36,
+                        },
                         border: isActive
                           ? "1px solid var(--accent-border)"
                           : "1px solid var(--border-subtle)",
@@ -684,9 +682,12 @@ const NewGameModal: React.FC<ModalOpen> = ({
                         onClick={handlePasteFen}
                         data-action="paste-fen"
                         sx={{
-                          height: 24,
-                          px: 0.875,
+                          minHeight: { xs: 36, sm: 24 },
+                          px: { xs: 1.125, sm: 0.875 },
                           borderRadius: "var(--radius-sm)",
+                          "@media (pointer: coarse)": {
+                            minHeight: 36,
+                          },
                           border: "1px solid var(--border-subtle)",
                           bgcolor: "var(--bg-surface-elevated)",
                           color: "var(--text-secondary)",
@@ -726,9 +727,12 @@ const NewGameModal: React.FC<ModalOpen> = ({
                         onClick={handleClearFen}
                         data-action="clear-fen"
                         sx={{
-                          height: 24,
-                          px: 0.875,
+                          minHeight: { xs: 36, sm: 24 },
+                          px: { xs: 1.125, sm: 0.875 },
                           borderRadius: "var(--radius-sm)",
+                          "@media (pointer: coarse)": {
+                            minHeight: 36,
+                          },
                           border: "1px solid var(--border-subtle)",
                           bgcolor: "var(--bg-surface-elevated)",
                           color: "var(--text-secondary)",

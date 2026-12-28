@@ -1,6 +1,6 @@
 import { Alert, Fade, IconButton, Snackbar } from "@mui/material";
 import { CircleAlert, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Board from "./board/Board";
 import PlayerStrip from "./board/PlayerStrip";
 import GameOverModal from "./gameOver/GameOverModal";
@@ -10,14 +10,20 @@ import { useGameSettings } from "../../context/GameSettingsContext";
 import { useGameVisuals } from "../../context/GameVisualsContext";
 import { oppositeColour } from "../../context/gameState";
 import { useBeforeUnloadGuard } from "../../hooks/useBeforeUnloadGuard";
-import { useChessShortcuts } from "../../hooks/useChessShortcuts";
+
+const HINT_ESCAPE_BLOCKING_SELECTOR = [
+  '[role="dialog"]:not([aria-hidden="true"])',
+  '[role="alertdialog"]:not([aria-hidden="true"])',
+  '[role="menu"]:not([aria-hidden="true"])',
+  ".MuiModal-root:not(.MuiModal-hidden)",
+  '[data-resign-confirm-row="true"]',
+].join(", ");
 
 export interface GameProps {
   onOpenNewGame?: () => void;
-  onOpenShortcuts?: () => void;
 }
 
-const Game: React.FC<GameProps> = ({ onOpenNewGame, onOpenShortcuts }) => {
+const Game: React.FC<GameProps> = ({ onOpenNewGame }) => {
   const {
     apiError,
     failedRequest,
@@ -25,24 +31,8 @@ const Game: React.FC<GameProps> = ({ onOpenNewGame, onOpenShortcuts }) => {
     boardOrientation,
     timeline,
     termination,
-    displayedEntry,
-    canUndo,
-    flipBoard,
-    setViewPly,
   } = useGameSettings();
-  const {
-    selectedSquare,
-    setSelectedSquare,
-    hintMove,
-    hintLoading,
-    canRequestHint,
-    toggleHint,
-    clearHint,
-    undoMove,
-  } = useGameVisuals();
-
-  const totalPlies = timeline.length - 1;
-  const activePly = displayedEntry.ply;
+  const { hintMove, hintLoading, clearHint } = useGameVisuals();
 
   useBeforeUnloadGuard(timeline.length > 1 && termination === null);
 
@@ -55,55 +45,37 @@ const Game: React.FC<GameProps> = ({ onOpenNewGame, onOpenShortcuts }) => {
     setDisplayedApiError(apiError);
   }
 
-  useChessShortcuts({
-    onReplayPrev: () => {
-      if (activePly > 0) {
-        setViewPly(activePly - 1);
+  const hasActiveHint = hintMove !== null || hintLoading;
+
+  useEffect(() => {
+    if (!hasActiveHint || typeof window === "undefined") {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.key !== "Escape" ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey
+      ) {
+        return;
       }
-    },
-    onReplayNext: () => {
-      if (activePly < totalPlies) {
-        setViewPly(activePly + 1 >= totalPlies ? null : activePly + 1);
+
+      if (document.querySelector(HINT_ESCAPE_BLOCKING_SELECTOR) !== null) {
+        return;
       }
-    },
-    onReplayFirst: () => {
-      if (activePly > 0) {
-        setViewPly(0);
-      }
-    },
-    onReplayLast: () => {
-      if (activePly < totalPlies) {
-        setViewPly(null);
-      }
-    },
-    onFlip: () => {
-      flipBoard();
-    },
-    onUndo: () => {
-      if (canUndo) {
-        undoMove();
-      }
-    },
-    onHint: () => {
-      if (!hintLoading && (hintMove !== null || canRequestHint)) {
-        toggleHint();
-      }
-    },
-    onNewGame: () => {
-      onOpenNewGame?.();
-    },
-    onOpenShortcuts: () => {
-      onOpenShortcuts?.();
-    },
-    onEscape: () => {
-      if (selectedSquare !== null) {
-        setSelectedSquare(null);
-      }
-      if (hintMove !== null || hintLoading) {
-        clearHint();
-      }
-    },
-  });
+
+      clearHint();
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [hasActiveHint, clearHint]);
 
   const topColour = oppositeColour(boardOrientation);
   const bottomColour = boardOrientation;

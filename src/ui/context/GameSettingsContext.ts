@@ -91,7 +91,6 @@ export interface GameSettings {
   commitBotMove: (move: CommitBotMoveInput) => void;
   attachLegalMoves: (input: AttachLegalMovesInput) => void;
   setBotModel: (model: BotModel) => void;
-  setBoardOrientation: (orientation: PlayerColour) => void;
   flipBoard: () => void;
   setViewPly: (ply: number | null) => void;
   undoTurn: () => void;

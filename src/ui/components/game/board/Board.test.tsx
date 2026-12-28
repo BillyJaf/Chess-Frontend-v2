@@ -299,7 +299,6 @@ const BoardHarness: React.FC<BoardHarnessProps> = ({
     commitBotMove: vi.fn(),
     attachLegalMoves: vi.fn(),
     setBotModel: vi.fn(),
-    setBoardOrientation: vi.fn(),
     flipBoard: vi.fn(),
     setViewPly: vi.fn(),
     undoTurn: vi.fn(),
@@ -843,5 +842,134 @@ describe("Board ephemeral right-click analysis marks", () => {
       container.querySelector("[data-draft-arrow]"),
     ).not.toBeInTheDocument();
     expect(container.querySelectorAll("[data-drawn-arrow]")).toHaveLength(0);
+  });
+
+  it("keeps PromotionPopover open when triggering pawn promotion via click-to-move", () => {
+    const promoFen = "6k1/4Pppp/b7/8/8/8/5PPP/6K1 w - - 0 1";
+    const promoMoves: LegalMoves = {
+      e7: [
+        {
+          endSquare: "e8q",
+          resultingFEN: "4Q1k1/5ppp/b7/8/8/8/5PPP/6K1 b - - 0 1",
+          sanMove: "e8=Q#",
+          gameOver: "White",
+        },
+        {
+          endSquare: "e8r",
+          resultingFEN: "4R1k1/5ppp/b7/8/8/8/5PPP/6K1 b - - 0 1",
+          sanMove: "e8=R#",
+          gameOver: "White",
+        },
+      ],
+    };
+
+    const ClickPromoteHarness: React.FC = () => {
+      const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
+      const [visualPromotionMove, setVisualPromotionMove] = useState<
+        string | null
+      >(null);
+      const [visualFEN, setVisualFEN] = useState(() =>
+        fenStringToVisualFen(promoFen, "White"),
+      );
+
+      const entry = {
+        ply: 0,
+        fen: promoFen,
+        uciMove: null,
+        sanMove: null,
+        gameOver: null,
+        legalMoves: promoMoves,
+      };
+
+      const settingsValue: GameSettings = {
+        gameId: 1,
+        initialFen: promoFen,
+        playerColour: "White",
+        boardOrientation: "White",
+        botModel: "intermediate",
+        timeline: [entry],
+        viewPly: null,
+        termination: null,
+        failedRequest: null,
+        retryNonce: 0,
+        apiError: null,
+        backendHealth: INITIAL_BACKEND_HEALTH,
+        currentGameState: {
+          gameOver: null,
+          uciMove: null,
+          sanMove: null,
+          fen: promoFen,
+          legalMoves: promoMoves,
+        },
+        displayedEntry: entry,
+        isViewingHistory: false,
+        gameHistory: [],
+        undoTargetPly: null,
+        canUndo: false,
+        startNewGame: vi.fn(),
+        commitPlayerMove: vi.fn(),
+        commitBotMove: vi.fn(),
+        attachLegalMoves: vi.fn(),
+        setBotModel: vi.fn(),
+        flipBoard: vi.fn(),
+        setViewPly: vi.fn(),
+        undoTurn: vi.fn(),
+        resign: vi.fn(),
+        recordFailedRequest: vi.fn(),
+        retryFailedRequest: vi.fn(),
+        setApiError: vi.fn(),
+        setBackendChecking: vi.fn(),
+        reportBackendHealthy: vi.fn(),
+        reportBackendOffline: vi.fn(),
+        reportBackendError: vi.fn(),
+        registerRetryLastRequest: vi.fn(),
+        triggerRetryLastRequest: vi.fn(),
+      };
+
+      const visualsValue: VisualPosition = {
+        visualFEN,
+        setVisualFEN,
+        visualLegalMoves: promoMoves,
+        selectedSquare,
+        setSelectedSquare,
+        visualPromotionMove,
+        setVisualPromotionMove,
+        requestBotMove: vi.fn(),
+        retryLastRequest: vi.fn(),
+        botThinking: false,
+        hintMove: null,
+        hintSan: null,
+        hintLoading: false,
+        canRequestHint: true,
+        toggleHint: vi.fn(),
+        clearHint: vi.fn(),
+        undoMove: vi.fn(),
+        resignGame: vi.fn(),
+      };
+
+      return (
+        <UiPreferencesProvider
+          initialPreferences={{ animationsEnabled: false, soundEnabled: false }}
+        >
+          <GameSettingsContext.Provider value={settingsValue}>
+            <GameVisualsContext.Provider value={visualsValue}>
+              <Board />
+            </GameVisualsContext.Provider>
+          </GameSettingsContext.Provider>
+        </UiPreferencesProvider>
+      );
+    };
+
+    const { container } = render(<ClickPromoteHarness />);
+    mockPieceBoardRect(container);
+
+    // Click e7 pawn, then click e8 destination square: popover must stay open
+    // and not self-cancel from the same bubbling pointerdown event.
+    leftClickSquare(container, "e7");
+    leftClickSquare(container, "e8");
+
+    expect(
+      screen.getByRole("dialog", { name: "Choose promotion piece for e8" }),
+    ).toBeInTheDocument();
   });
 });

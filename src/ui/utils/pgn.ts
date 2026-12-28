@@ -4,7 +4,7 @@ import type {
   LocalTermination,
   PlayerColour,
 } from "../types/types";
-import { startingPosition } from "./constants";
+import { BOT_MODEL_LABELS, startingPosition } from "./constants";
 import { buildMoveRows } from "./moveNotation";
 
 export type PgnResult = "1-0" | "0-1" | "1/2-1/2" | "*";
@@ -21,12 +21,6 @@ export interface GeneratePgnOptions {
   round?: string;
   playerName?: string;
 }
-
-const BOT_MODEL_DISPLAY_NAMES: Record<BotModel, string> = {
-  beginner: "Beginner",
-  intermediate: "Intermediate",
-  advanced: "Advanced",
-};
 
 const MAX_MOVETEXT_LINE_LENGTH = 80;
 
@@ -121,7 +115,7 @@ export function generatePgn({
   playerName = "Player",
 }: GeneratePgnOptions): string {
   const result = formatPgnResult(termination);
-  const botName = `Bot (${BOT_MODEL_DISPLAY_NAMES[botModel]})`;
+  const botName = `Bot (${BOT_MODEL_LABELS[botModel]})`;
   const whitePlayer = playerColour === "White" ? playerName : botName;
   const blackPlayer = playerColour === "Black" ? playerName : botName;
 

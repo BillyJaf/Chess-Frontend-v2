@@ -14,13 +14,8 @@ import type { BotModel } from "../../../../api/types";
 import { useGameSettings } from "../../../context/GameSettingsContext";
 import { oppositeColour } from "../../../context/gameState";
 import type { LocalTermination, PlayerColour } from "../../../types/types";
+import { BOT_MODEL_LABELS } from "../../../utils/constants";
 import { formatTerminationSummary } from "../../../utils/moveNotation";
-
-const BOT_MODEL_LABELS: Record<BotModel, string> = {
-  beginner: "Beginner",
-  intermediate: "Intermediate",
-  advanced: "Advanced",
-};
 
 const dialogBackdropStyle = {
   backgroundColor: "var(--backdrop-scrim)",
@@ -30,7 +25,8 @@ const dialogBackdropStyle = {
 const dialogPaperStyle = {
   width: "100%",
   maxWidth: 388,
-  m: 2,
+  maxHeight: { xs: "calc(100vh - 24px)", sm: "calc(100vh - 32px)" },
+  m: { xs: 1.5, sm: 2 },
   bgcolor: "var(--bg-surface-elevated)",
   color: "var(--text-primary)",
   border: "1px solid var(--border-strong)",
@@ -38,6 +34,8 @@ const dialogPaperStyle = {
   boxShadow: "var(--shadow-modal)",
   backgroundImage: "none",
   overflow: "hidden",
+  display: "flex",
+  flexDirection: "column",
 };
 
 interface GameOverSnapshot {
@@ -156,7 +154,7 @@ const GameOverModal: React.FC<GameOverModalProps> = ({ onOpenNewGame }) => {
       <Box
         sx={{
           position: "relative",
-          px: 3,
+          px: { xs: 2, sm: 3 },
           pt: 3.25,
           pb: 2.75,
           background: headerBg,
@@ -164,6 +162,7 @@ const GameOverModal: React.FC<GameOverModalProps> = ({ onOpenNewGame }) => {
           flexDirection: "column",
           alignItems: "center",
           textAlign: "center",
+          overflowY: "auto",
         }}
         data-game-over-modal="true"
         data-outcome={summary?.outcome ?? undefined}
@@ -257,7 +256,7 @@ const GameOverModal: React.FC<GameOverModalProps> = ({ onOpenNewGame }) => {
             <Box
               sx={{
                 py: 1.125,
-                px: 1,
+                px: { xs: 0.5, sm: 1 },
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
@@ -271,12 +270,13 @@ const GameOverModal: React.FC<GameOverModalProps> = ({ onOpenNewGame }) => {
               <Typography
                 component="span"
                 sx={{
-                  fontSize: "0.6875rem",
+                  fontSize: { xs: "0.625rem", sm: "0.6875rem" },
                   fontWeight: 600,
-                  letterSpacing: "0.05em",
+                  letterSpacing: { xs: "0.04em", sm: "0.05em" },
                   textTransform: "uppercase",
                   color: "var(--text-muted)",
                   lineHeight: 1.2,
+                  whiteSpace: "nowrap",
                 }}
               >
                 Moves
@@ -285,11 +285,12 @@ const GameOverModal: React.FC<GameOverModalProps> = ({ onOpenNewGame }) => {
                 component="span"
                 sx={{
                   fontFamily: "var(--font-mono)",
-                  fontSize: "0.875rem",
+                  fontSize: { xs: "0.78125rem", sm: "0.875rem" },
                   fontWeight: 600,
                   fontVariantNumeric: "tabular-nums",
                   color: "var(--text-primary)",
                   lineHeight: 1.3,
+                  whiteSpace: "nowrap",
                 }}
               >
                 {activeSnapshot.movesPlayed}
@@ -299,7 +300,7 @@ const GameOverModal: React.FC<GameOverModalProps> = ({ onOpenNewGame }) => {
             <Box
               sx={{
                 py: 1.125,
-                px: 1,
+                px: { xs: 0.5, sm: 1 },
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
@@ -310,21 +311,22 @@ const GameOverModal: React.FC<GameOverModalProps> = ({ onOpenNewGame }) => {
               <Typography
                 component="span"
                 sx={{
-                  fontSize: "0.6875rem",
+                  fontSize: { xs: "0.625rem", sm: "0.6875rem" },
                   fontWeight: 600,
-                  letterSpacing: "0.05em",
+                  letterSpacing: { xs: "0.04em", sm: "0.05em" },
                   textTransform: "uppercase",
                   color: "var(--text-muted)",
                   lineHeight: 1.2,
+                  whiteSpace: "nowrap",
                 }}
               >
-                Color
+                Colour
               </Typography>
               <Box
                 sx={{
                   display: "inline-flex",
                   alignItems: "center",
-                  gap: 0.625,
+                  gap: { xs: 0.5, sm: 0.625 },
                 }}
               >
                 <Box
@@ -348,10 +350,11 @@ const GameOverModal: React.FC<GameOverModalProps> = ({ onOpenNewGame }) => {
                 <Typography
                   component="span"
                   sx={{
-                    fontSize: "0.84375rem",
+                    fontSize: { xs: "0.75rem", sm: "0.84375rem" },
                     fontWeight: 600,
                     color: "var(--text-primary)",
                     lineHeight: 1.3,
+                    whiteSpace: "nowrap",
                   }}
                 >
                   {activeSnapshot.playerColour}
@@ -362,7 +365,7 @@ const GameOverModal: React.FC<GameOverModalProps> = ({ onOpenNewGame }) => {
             <Box
               sx={{
                 py: 1.125,
-                px: 1,
+                px: { xs: 0.5, sm: 1 },
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
@@ -372,12 +375,13 @@ const GameOverModal: React.FC<GameOverModalProps> = ({ onOpenNewGame }) => {
               <Typography
                 component="span"
                 sx={{
-                  fontSize: "0.6875rem",
+                  fontSize: { xs: "0.625rem", sm: "0.6875rem" },
                   fontWeight: 600,
-                  letterSpacing: "0.05em",
+                  letterSpacing: { xs: "0.04em", sm: "0.05em" },
                   textTransform: "uppercase",
                   color: "var(--text-muted)",
                   lineHeight: 1.2,
+                  whiteSpace: "nowrap",
                 }}
               >
                 Difficulty
@@ -385,10 +389,11 @@ const GameOverModal: React.FC<GameOverModalProps> = ({ onOpenNewGame }) => {
               <Typography
                 component="span"
                 sx={{
-                  fontSize: "0.84375rem",
+                  fontSize: { xs: "0.75rem", sm: "0.84375rem" },
                   fontWeight: 600,
                   color: "var(--text-primary)",
                   lineHeight: 1.3,
+                  whiteSpace: "nowrap",
                 }}
               >
                 {BOT_MODEL_LABELS[activeSnapshot.botModel]}
@@ -452,9 +457,11 @@ const GameOverModal: React.FC<GameOverModalProps> = ({ onOpenNewGame }) => {
               data-action="modal-swap-sides"
               sx={{
                 height: 38,
+                px: { xs: 1, sm: 1.875 },
                 borderRadius: "var(--radius-sm)",
                 fontSize: "0.84375rem",
                 fontWeight: 500,
+                whiteSpace: "nowrap",
                 color: "var(--text-primary)",
                 borderColor: "var(--border-strong)",
                 bgcolor: "var(--bg-surface)",
@@ -475,9 +482,11 @@ const GameOverModal: React.FC<GameOverModalProps> = ({ onOpenNewGame }) => {
               data-action="modal-new-game"
               sx={{
                 height: 38,
+                px: { xs: 1, sm: 1.875 },
                 borderRadius: "var(--radius-sm)",
                 fontSize: "0.84375rem",
                 fontWeight: 500,
+                whiteSpace: "nowrap",
                 color: "var(--text-primary)",
                 borderColor: "var(--border-strong)",
                 bgcolor: "var(--bg-surface)",

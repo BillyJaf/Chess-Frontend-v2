@@ -5,35 +5,24 @@ import { useUiPreferences } from "../../../context/UiPreferencesContext";
 import AppearancePopover from "./AppearancePopover";
 import BackendStatusPill from "./BackendStatusPill";
 import NewGameModal from "./NewGameModal";
-import ShortcutsModal from "./ShortcutsModal";
 import styles from "./NavigationBar.module.css";
 
 export interface NavigationBarProps {
   newGameModalOpen?: boolean;
   setNewGameModalOpen?: (open: boolean) => void;
-  shortcutsModalOpen?: boolean;
-  setShortcutsModalOpen?: (open: boolean) => void;
 }
 
 const NavigationBar: React.FC<NavigationBarProps> = ({
   newGameModalOpen: controlledNewGameOpen,
   setNewGameModalOpen: setControlledNewGameOpen,
-  shortcutsModalOpen: controlledShortcutsOpen,
-  setShortcutsModalOpen: setControlledShortcutsOpen,
 }) => {
   const { soundEnabled, toggleSound } = useUiPreferences();
 
   const [internalNewGameOpen, setInternalNewGameOpen] =
     useState<boolean>(false);
-  const [internalShortcutsOpen, setInternalShortcutsOpen] =
-    useState<boolean>(false);
 
   const newGameOpen = controlledNewGameOpen ?? internalNewGameOpen;
   const setNewGameOpen = setControlledNewGameOpen ?? setInternalNewGameOpen;
-
-  const shortcutsOpen = controlledShortcutsOpen ?? internalShortcutsOpen;
-  const setShortcutsOpen =
-    setControlledShortcutsOpen ?? setInternalShortcutsOpen;
 
   return (
     <>
@@ -75,7 +64,7 @@ const NavigationBar: React.FC<NavigationBarProps> = ({
               </button>
             </Tooltip>
 
-            <AppearancePopover onOpenShortcuts={() => setShortcutsOpen(true)} />
+            <AppearancePopover />
 
             <button
               type="button"
@@ -95,10 +84,6 @@ const NavigationBar: React.FC<NavigationBarProps> = ({
         </div>
       </header>
       <NewGameModal modalOpen={newGameOpen} setModalOpen={setNewGameOpen} />
-      <ShortcutsModal
-        open={shortcutsOpen}
-        onClose={() => setShortcutsOpen(false)}
-      />
     </>
   );
 };

@@ -44,10 +44,6 @@ export const BOARD_THEMES_BY_ID: Readonly<Record<BoardThemeId, BoardTheme>> = {
   forest: BOARD_THEMES[2],
 };
 
-export function isBoardThemeId(value: unknown): value is BoardThemeId {
-  return value === "walnut" || value === "slate" || value === "forest";
-}
-
 export function getBoardTheme(id: BoardThemeId): BoardTheme {
   return BOARD_THEMES_BY_ID[id] ?? BOARD_THEMES_BY_ID[DEFAULT_BOARD_THEME_ID];
 }

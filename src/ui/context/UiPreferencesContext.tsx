@@ -25,7 +25,6 @@ export interface UiPreferences {
 
 export interface UiPreferencesContextValue extends UiPreferences {
   setThemeMode: (mode: AppThemeMode) => void;
-  toggleThemeMode: () => void;
   setBoardTheme: (theme: BoardThemeId) => void;
   setShowCoordinates: (show: boolean) => void;
   setShowLegalMoves: (show: boolean) => void;
@@ -104,13 +103,6 @@ export const UiPreferencesProvider: React.FC<UiPreferencesProviderProps> = ({
     );
   }, []);
 
-  const toggleThemeMode = useCallback(() => {
-    setPreferences((prev) => ({
-      ...prev,
-      themeMode: prev.themeMode === "dark" ? "light" : "dark",
-    }));
-  }, []);
-
   const setBoardTheme = useCallback((boardTheme: BoardThemeId) => {
     setPreferences((prev) =>
       prev.boardTheme === boardTheme ? prev : { ...prev, boardTheme },
@@ -158,7 +150,6 @@ export const UiPreferencesProvider: React.FC<UiPreferencesProviderProps> = ({
     () => ({
       ...preferences,
       setThemeMode,
-      toggleThemeMode,
       setBoardTheme,
       setShowCoordinates,
       setShowLegalMoves,
@@ -169,7 +160,6 @@ export const UiPreferencesProvider: React.FC<UiPreferencesProviderProps> = ({
     [
       preferences,
       setThemeMode,
-      toggleThemeMode,
       setBoardTheme,
       setShowCoordinates,
       setShowLegalMoves,

@@ -885,6 +885,7 @@ const PieceBoard: React.FC<PieceBoardProps> = ({
     // 1. Clicking a legal destination executes click-to-move immediately.
     if (selectedSquare !== null && legalDestinations.has(square)) {
       e.preventDefault();
+      e.stopPropagation();
       const originIndex = ranksFiles.indexOf(selectedSquare);
       executeMove(selectedSquare, originIndex, square, squareIndex, false);
       return;
@@ -1004,10 +1005,25 @@ const PieceBoard: React.FC<PieceBoardProps> = ({
           }
         : undefined;
 
+    const isInteractiveSquare = isMoveable || isLegalDest;
+    let squareAriaLabel: string | undefined;
+    if (isLegalDest) {
+      squareAriaLabel = imagePath
+        ? `Capture ${pieceLabel(piece)} on ${square}`
+        : `Move to ${square}`;
+    } else if (isMoveable && imagePath) {
+      squareAriaLabel = `${pieceLabel(piece)} on ${square}`;
+    }
+
     return (
       <div
         key={square}
         className={squareClasses.join(" ")}
+        role={isInteractiveSquare ? "button" : undefined}
+        aria-label={squareAriaLabel}
+        aria-pressed={
+          isMoveable && selectedSquare === square ? "true" : undefined
+        }
         data-square={square}
         data-moveable={isMoveable ? "true" : undefined}
         data-legal-target={isLegalDest ? "true" : undefined}

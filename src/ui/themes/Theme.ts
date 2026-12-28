@@ -35,7 +35,7 @@ export function createAppTheme(mode: AppThemeMode): Theme {
         : {
             primary: "#F3F4F6",
             secondary: "#9CA3AF",
-            disabled: "#8B93A1",
+            disabled: "#9098A6",
           },
       divider: isLight ? "rgba(28, 25, 23, 0.1)" : "rgba(255, 255, 255, 0.08)",
       action: isLight
@@ -171,7 +171,3 @@ export function createAppTheme(mode: AppThemeMode): Theme {
     },
   });
 }
-
-const defaultTheme = createAppTheme("dark");
-
-export default defaultTheme;

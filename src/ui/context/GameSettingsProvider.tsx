@@ -6,7 +6,7 @@ import React, {
   useState,
 } from "react";
 import type { BotModel } from "../../api/types";
-import type { FailedRequest, PlayerColour } from "../types/types";
+import type { FailedRequest } from "../types/types";
 import {
   GameSettingsContext,
   INITIAL_BACKEND_HEALTH,
@@ -62,10 +62,6 @@ export const GameSettingsProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const setBotModel = useCallback((botModel: BotModel) => {
     dispatch({ type: "SET_BOT_MODEL", botModel });
-  }, []);
-
-  const setBoardOrientation = useCallback((orientation: PlayerColour) => {
-    dispatch({ type: "SET_BOARD_ORIENTATION", orientation });
   }, []);
 
   const flipBoard = useCallback(() => {
@@ -181,7 +177,6 @@ export const GameSettingsProvider: React.FC<{ children: React.ReactNode }> = ({
       commitBotMove,
       attachLegalMoves,
       setBotModel,
-      setBoardOrientation,
       flipBoard,
       setViewPly,
       undoTurn,
@@ -220,7 +215,6 @@ export const GameSettingsProvider: React.FC<{ children: React.ReactNode }> = ({
       commitBotMove,
       attachLegalMoves,
       setBotModel,
-      setBoardOrientation,
       flipBoard,
       setViewPly,
       undoTurn,

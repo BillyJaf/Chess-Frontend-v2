@@ -124,6 +124,8 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
     setSelectedSquareState(square);
   }, []);
 
+  // Hints are always computed by the advanced model independent of opponent
+  // difficulty, so botModel changes never invalidate a displayed hint.
   const activeHint =
     hintState !== null &&
     hintState.gameId === gameId &&
@@ -171,7 +173,7 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
     soundEnabledRef.current = soundEnabled;
   }, [soundEnabled]);
 
-  // Trigger synthesized move sound cues strictly from sanMove and gameOver
+  // Trigger synthesised move sound cues strictly from sanMove and gameOver
   // whenever a new move is committed, or play the closing chord on resignation.
   useEffect(() => {
     const prev = prevSoundStateRef.current;
@@ -341,7 +343,6 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
       gameId,
       ply: targetPly,
       fen: targetFen,
-      botModel,
     };
 
     const decision = resolveHintToggle({
@@ -353,6 +354,11 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
     });
 
     if (decision.action === "noop") {
+      return;
+    }
+
+    if (decision.action === "cancel") {
+      clearHint();
       return;
     }
 
@@ -370,13 +376,11 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
     const controller = new AbortController();
     hintAbortRef.current = controller;
     const activeGameId = gameId;
-    const activeModel = botModel;
     const cacheKey = createHintCacheKey(target);
     setHintLoading(true);
 
     void fetchHintMove(
       targetFen,
-      activeModel,
       (suggestion) => {
         reportBackendHealthy();
         hintCacheRef.current.set(cacheKey, suggestion);
@@ -384,7 +388,6 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
           gameId: activeGameId,
           ply: targetPly,
           fen: targetFen,
-          botModel: activeModel,
           uciMove: suggestion.uciMove,
           sanMove: suggestion.sanMove,
         });
@@ -408,8 +411,8 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
     liveEntry.ply,
     liveEntry.fen,
     activeHint,
-    botModel,
     gameId,
+    clearHint,
     setApiError,
     reportBackendHealthy,
     reportBackendError,
@@ -540,7 +543,8 @@ export const GameVisualsProvider: React.FC<{ children: React.ReactNode }> = ({
   ]);
 
   // Abort any in-flight hint and clear active hint arrow when moving, undoing,
-  // switching to history view, ending the game, or resetting.
+  // switching to history view, ending the game, or resetting. Opponent botModel
+  // is intentionally omitted because hints always query the advanced model.
   useEffect(() => {
     hintAbortRef.current?.abort();
     hintAbortRef.current = null;

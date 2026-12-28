@@ -61,7 +61,7 @@
 }
 
 .optionButton:active {
-  background-color: rgba(47, 158, 102, 0.28);
+  background-color: var(--accent-soft-hover);
 }
 
 .optionButton:focus-visible {
@@ -90,7 +90,7 @@
 }
 
 .pieceBlack {
-  filter: drop-shadow(0 0 1.25px rgba(255, 255, 255, 0.7))
+  filter: drop-shadow(0 0 1.25px var(--piece-black-halo))
     drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
 }
 

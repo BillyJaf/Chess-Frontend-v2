@@ -142,6 +142,7 @@ const MoveList: React.FC<MoveListProps> = ({
           id={MOVE_LIST_PANEL_ID}
           className={styles.moveRibbonScroll}
           ref={ribbonScrollRef}
+          role="region"
           aria-label="Move list"
         >
           {rows.length === 0 ? (
@@ -255,6 +256,7 @@ const MoveList: React.FC<MoveListProps> = ({
         id={MOVE_LIST_PANEL_ID}
         className={styles.historyPanel}
         ref={containerRef}
+        role="region"
         aria-label="Move list"
         data-move-list-mode="table"
       >

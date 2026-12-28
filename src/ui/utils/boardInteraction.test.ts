@@ -27,11 +27,11 @@ describe("boardInteraction", () => {
     });
 
     it("resolves pointer coordinates to squares respecting boardOrientation", () => {
-      // Top-left tile center: (125, 75)
+      // Top-left tile centre: (125, 75)
       expect(pointToSquare(125, 75, boardRect, "White")).toBe("a8");
       expect(pointToSquare(125, 75, boardRect, "Black")).toBe("h1");
 
-      // Bottom-right tile center: (475, 425)
+      // Bottom-right tile centre: (475, 425)
       expect(pointToSquare(475, 425, boardRect, "White")).toBe("h1");
       expect(pointToSquare(475, 425, boardRect, "Black")).toBe("a8");
 

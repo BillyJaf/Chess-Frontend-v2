@@ -65,7 +65,6 @@ export type GameStateAction =
   | { type: "COMMIT_BOT_MOVE"; move: CommitBotMoveInput }
   | { type: "ATTACH_LEGAL_MOVES"; input: AttachLegalMovesInput }
   | { type: "SET_BOT_MODEL"; botModel: BotModel }
-  | { type: "SET_BOARD_ORIENTATION"; orientation: PlayerColour }
   | { type: "FLIP_BOARD" }
   | { type: "SET_VIEW_PLY"; ply: number | null }
   | { type: "UNDO_TURN" }
@@ -278,16 +277,6 @@ export function gameStateReducer(
       return {
         ...state,
         botModel: action.botModel,
-      };
-    }
-
-    case "SET_BOARD_ORIENTATION": {
-      if (action.orientation === state.boardOrientation) {
-        return state;
-      }
-      return {
-        ...state,
-        boardOrientation: action.orientation,
       };
     }
 

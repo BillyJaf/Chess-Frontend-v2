@@ -328,7 +328,7 @@ export function shouldPlayResignationSound(
 }
 
 /**
- * Synthesizes a subtle wooden chess sound cue via the Web Audio API.
+ * Synthesises a subtle wooden chess sound cue via the Web Audio API.
  * Gracefully no-ops and returns false if Web Audio is unavailable.
  */
 export function playChessSound(kind: ChessSoundKind): boolean {
@@ -342,7 +342,7 @@ export function playChessSound(kind: ChessSoundKind): boolean {
       void (async () => {
         try {
           await ctx.resume();
-          if (ctx.state === "closed" || sharedAudioContext !== ctx) {
+          if (ctx.state !== "running" || sharedAudioContext !== ctx) {
             return;
           }
           scheduleChessSound(ctx, kind);

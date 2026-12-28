@@ -106,7 +106,7 @@ describe("NewGameModal", () => {
     vi.unstubAllGlobals();
   });
 
-  it("mounts only a single NewGameModal across header, N shortcut, GameOverModal, and GameSidebar triggers", async () => {
+  it("mounts only a single NewGameModal across header, GameOverModal, and GameSidebar triggers", async () => {
     const user = userEvent.setup();
 
     const fetchMock = vi.fn<typeof fetch>(async (input) => {
@@ -138,7 +138,7 @@ describe("NewGameModal", () => {
     await user.click(
       within(headerBanner).getByRole("button", { name: "New Game" }),
     );
-    let dialogs = screen.getAllByRole("dialog");
+    const dialogs = screen.getAllByRole("dialog");
     expect(dialogs).toHaveLength(1);
     expect(
       within(dialogs[0]).getByRole("heading", { name: "New Game" }),
@@ -149,20 +149,7 @@ describe("NewGameModal", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
-    // 2. Keyboard shortcut "N" -> single dialog
-    await user.keyboard("n");
-    dialogs = await screen.findAllByRole("dialog");
-    expect(dialogs).toHaveLength(1);
-    expect(
-      within(dialogs[0]).getByRole("heading", { name: "New Game" }),
-    ).toBeInTheDocument();
-
-    await user.click(within(dialogs[0]).getByRole("button", { name: "Close" }));
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    });
-
-    // 3. Resign so both GameOverModal and GameSidebar game-over banner appear
+    // 2. Resign so both GameOverModal and GameSidebar game-over banner appear
     await user.click(screen.getByRole("button", { name: "Resign" }));
     await user.click(screen.getByRole("button", { name: /confirm\?/i }));
 
@@ -186,7 +173,7 @@ describe("NewGameModal", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
-    // 4. GameSidebar game-over banner New Game button -> single dialog
+    // 3. GameSidebar game-over banner New Game button -> single dialog
     const sidebar = screen.getByRole("complementary", {
       name: "Game status and moves",
     });

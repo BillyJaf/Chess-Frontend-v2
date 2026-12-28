@@ -151,7 +151,7 @@ describe("sound classification and Web Audio synthesis", () => {
     expect(playMoveSound(null, null)).toBeNull();
   });
 
-  it("synthesizes all six cue types cleanly when AudioContext is available", () => {
+  it("synthesises all six cue types cleanly when AudioContext is available", () => {
     const mock = createMockAudioContextClass();
     vi.stubGlobal("window", { AudioContext: mock.MockAudioContext });
 
@@ -248,6 +248,24 @@ describe("sound classification and Web Audio synthesis", () => {
     await Promise.resolve();
     await Promise.resolve();
 
+    expect(mock.createdOscillators).toHaveLength(0);
+    expect(mock.createdBufferSources).toHaveLength(0);
+  });
+
+  it("skips scheduling if ctx.resume() resolves while AudioContext remains suspended", async () => {
+    const mock = createMockAudioContextClass({
+      initialState: "suspended",
+      resumeImpl: () => Promise.resolve(),
+    });
+    vi.stubGlobal("window", { AudioContext: mock.MockAudioContext });
+
+    expect(playChessSound("move")).toBe(true);
+    expect(mock.resume).toHaveBeenCalledTimes(1);
+
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(mock.instances[0].state).toBe("suspended");
     expect(mock.createdOscillators).toHaveLength(0);
     expect(mock.createdBufferSources).toHaveLength(0);
   });

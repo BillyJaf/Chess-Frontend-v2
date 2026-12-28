@@ -91,16 +91,17 @@ export async function loadLegalMovesForPosition(
   }
 }
 
+export const HINT_BOT_MODEL: BotModel = "advanced";
+
 export async function fetchHintMove(
   fen: string,
-  model: BotModel,
   onSuccess: (hint: HintSuggestion) => void,
   onError: (message: string) => void,
   signal?: AbortSignal,
   onApiError?: (err: unknown) => void,
 ): Promise<void> {
   try {
-    const bestMoveResponse = await fetchBestMove(fen, model, signal);
+    const bestMoveResponse = await fetchBestMove(fen, HINT_BOT_MODEL, signal);
     if (signal?.aborted) {
       return;
     }

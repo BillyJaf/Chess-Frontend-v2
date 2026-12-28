@@ -64,7 +64,7 @@ const FenMiniPreview: React.FC<FenMiniPreviewProps> = ({
           overflow: "hidden",
           border: parsed.isValid
             ? "1px solid var(--border-strong)"
-            : "1px solid rgba(239, 68, 68, 0.45)",
+            : "1px solid var(--danger-border)",
           boxShadow: "0 4px 12px rgba(0, 0, 0, 0.32)",
           userSelect: "none",
           flexShrink: 0,

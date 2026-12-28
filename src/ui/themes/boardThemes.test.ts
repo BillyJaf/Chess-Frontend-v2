@@ -7,7 +7,6 @@ import {
   BOARD_THEMES,
   DEFAULT_BOARD_THEME_ID,
   getBoardTheme,
-  isBoardThemeId,
 } from "./boardThemes";
 import { createAppTheme } from "./Theme";
 
@@ -34,15 +33,6 @@ describe("boardThemes and app theme factory", () => {
     expect(forest.name).toBe("Forest Linen");
     expect(forest.light).toBe("#E8EBD9");
     expect(forest.dark).toBe("#6D8B68");
-  });
-
-  it("validates board theme IDs cleanly", () => {
-    expect(isBoardThemeId("walnut")).toBe(true);
-    expect(isBoardThemeId("slate")).toBe(true);
-    expect(isBoardThemeId("forest")).toBe(true);
-    expect(isBoardThemeId("ocean")).toBe(false);
-    expect(isBoardThemeId(null)).toBe(false);
-    expect(isBoardThemeId(123)).toBe(false);
   });
 
   it("creates dark and light MUI themes from createAppTheme", () => {

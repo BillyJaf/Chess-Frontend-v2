@@ -75,7 +75,7 @@ export function getHalfmoveClockFromFen(fen: string): number {
 
 /**
  * Pairs played timeline entries (ply >= 1) into numbered White/Black move rows,
- * honoring custom starting FENs that begin on Black's turn or fullmove > 1.
+ * honouring custom starting FENs that begin on Black's turn or fullmove > 1.
  *
  * Example: a custom FEN starting at fullmove 25 on Black's turn with moves
  * ["Nf6", "e4", "e5"] produces:

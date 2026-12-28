@@ -15,7 +15,6 @@ const ThemedApp: React.FC = () => {
   const { themeMode } = useUiPreferences();
   const theme = useMemo(() => createAppTheme(themeMode), [themeMode]);
   const [newGameModalOpen, setNewGameModalOpen] = useState<boolean>(false);
-  const [shortcutsModalOpen, setShortcutsModalOpen] = useState<boolean>(false);
 
   return (
     <ThemeProvider theme={theme}>
@@ -25,14 +24,9 @@ const ThemedApp: React.FC = () => {
           <GeneralUI
             newGameModalOpen={newGameModalOpen}
             setNewGameModalOpen={setNewGameModalOpen}
-            shortcutsModalOpen={shortcutsModalOpen}
-            setShortcutsModalOpen={setShortcutsModalOpen}
           />
           <GameVisualsProvider>
-            <Game
-              onOpenNewGame={() => setNewGameModalOpen(true)}
-              onOpenShortcuts={() => setShortcutsModalOpen(true)}
-            />
+            <Game onOpenNewGame={() => setNewGameModalOpen(true)} />
           </GameVisualsProvider>
         </GameSettingsProvider>
       </div>

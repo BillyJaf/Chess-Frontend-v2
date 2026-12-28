@@ -9,7 +9,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { Check, Keyboard, Moon, Palette, Sun, X } from "lucide-react";
+import { Check, Moon, Palette, Sun, X } from "lucide-react";
 import { useUiPreferences } from "../../../context/UiPreferencesContext";
 import { BOARD_THEMES } from "../../../themes/boardThemes";
 import type { AppThemeMode } from "../../../themes/Theme";
@@ -97,10 +97,6 @@ const compactSwitchStyle = {
   },
 };
 
-export interface AppearancePopoverProps {
-  onOpenShortcuts: () => void;
-}
-
 interface PreferenceToggleConfig {
   id: string;
   label: string;
@@ -109,9 +105,7 @@ interface PreferenceToggleConfig {
   onChange: (checked: boolean) => void;
 }
 
-const AppearancePopover: React.FC<AppearancePopoverProps> = ({
-  onOpenShortcuts,
-}) => {
+const AppearancePopover: React.FC = () => {
   const {
     themeMode,
     boardTheme,
@@ -136,11 +130,6 @@ const AppearancePopover: React.FC<AppearancePopoverProps> = ({
 
   const handleClose = () => {
     setAnchorEl(null);
-  };
-
-  const handleOpenShortcuts = () => {
-    setAnchorEl(null);
-    onOpenShortcuts();
   };
 
   const toggles: PreferenceToggleConfig[] = [
@@ -168,7 +157,7 @@ const AppearancePopover: React.FC<AppearancePopoverProps> = ({
     {
       id: "soundEnabled",
       label: "Move Sounds",
-      description: "Synthesized wooden audio",
+      description: "Synthesised wooden audio",
       checked: soundEnabled,
       onChange: setSoundEnabled,
     },
@@ -289,7 +278,7 @@ const AppearancePopover: React.FC<AppearancePopoverProps> = ({
                   setThemeMode(value);
                 }
               }}
-              aria-label="Color theme"
+              aria-label="Colour theme"
               sx={segmentedGroupStyle}
             >
               <ToggleButton value="dark" data-theme-option="dark">
@@ -495,86 +484,6 @@ const AppearancePopover: React.FC<AppearancePopoverProps> = ({
               />
             </Box>
           ))}
-        </Box>
-
-        <Box
-          sx={{
-            p: 1.25,
-            borderTop: "1px solid var(--border-subtle)",
-            bgcolor: "var(--bg-surface)",
-          }}
-        >
-          <Box
-            component="button"
-            type="button"
-            onClick={handleOpenShortcuts}
-            data-action="open-shortcuts"
-            sx={{
-              width: "100%",
-              height: 34,
-              px: 1.25,
-              borderRadius: "var(--radius-sm)",
-              border: "1px solid transparent",
-              bgcolor: "transparent",
-              color: "var(--text-primary)",
-              fontFamily: "var(--font-sans)",
-              fontSize: "0.8125rem",
-              fontWeight: 500,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 1,
-              cursor: "pointer",
-              transition:
-                "background-color 130ms ease, border-color 130ms ease",
-              "&:hover": {
-                bgcolor: "var(--bg-surface-hover)",
-                borderColor: "var(--border-subtle)",
-              },
-              "&:focus-visible": {
-                outline: "2px solid var(--focus-ring)",
-                outlineOffset: "2px",
-              },
-            }}
-          >
-            <Box
-              component="span"
-              sx={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 1,
-              }}
-            >
-              <Keyboard
-                size={15}
-                strokeWidth={1.8}
-                aria-hidden="true"
-                style={{ color: "var(--text-secondary)" }}
-              />
-              <span>Keyboard Shortcuts</span>
-            </Box>
-            <Box
-              component="kbd"
-              sx={{
-                minWidth: 22,
-                height: 20,
-                px: 0.75,
-                borderRadius: "4px",
-                border: "1px solid var(--border-strong)",
-                bgcolor: "var(--bg-surface-elevated)",
-                color: "var(--text-secondary)",
-                fontFamily: "var(--font-mono)",
-                fontSize: "0.71875rem",
-                fontWeight: 600,
-                lineHeight: 1,
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              ?
-            </Box>
-          </Box>
         </Box>
       </Popover>
     </>

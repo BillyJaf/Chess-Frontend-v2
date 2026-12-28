@@ -113,7 +113,6 @@ function renderPromotionPopover(options: RenderPopoverOptions = {}) {
     commitBotMove: vi.fn(),
     attachLegalMoves: vi.fn(),
     setBotModel: vi.fn(),
-    setBoardOrientation: vi.fn(),
     flipBoard: vi.fn(),
     setViewPly: vi.fn(),
     undoTurn: vi.fn(),

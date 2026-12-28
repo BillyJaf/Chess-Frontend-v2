@@ -74,7 +74,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe("gameState reducer and selectors", () => {
-  it("initializes ply 0 timeline, default orientation, and derived selectors", () => {
+  it("initialises ply 0 timeline, default orientation, and derived selectors", () => {
     const state = createInitialGameState();
 
     expect(state.gameId).toBe(1);
@@ -236,7 +236,7 @@ describe("gameState reducer and selectors", () => {
     expect(staleAttach).toBe(afterFirstBotCommit);
   });
 
-  it("supports history viewing with viewPly clamping and live-ply normalization", () => {
+  it("supports history viewing with viewPly clamping and live-ply normalisation", () => {
     let state = createInitialGameState();
     state = gameStateReducer(state, {
       type: "COMMIT_PLAYER_MOVE",
@@ -270,7 +270,7 @@ describe("gameState reducer and selectors", () => {
     expect(state.viewPly).toBe(0);
     expect(selectDisplayedEntry(state).fen).toBe(startingPosition);
 
-    // Selecting the latest ply normalizes to live view (null).
+    // Selecting the latest ply normalises to live view (null).
     state = gameStateReducer(state, { type: "SET_VIEW_PLY", ply: 2 });
     expect(state.viewPly).toBeNull();
     expect(selectIsViewingHistory(state)).toBe(false);
@@ -381,16 +381,13 @@ describe("gameState reducer and selectors", () => {
     expect(flipped.timeline).toBe(state.timeline);
     expect(selectGameHistory(flipped)).toEqual(["e4"]);
 
-    const explicitWhite = gameStateReducer(flipped, {
-      type: "SET_BOARD_ORIENTATION",
-      orientation: "White",
-    });
-    expect(explicitWhite.boardOrientation).toBe("White");
-    expect(explicitWhite.playerColour).toBe("White");
-    expect(explicitWhite.timeline).toBe(state.timeline);
+    const flippedBack = gameStateReducer(flipped, { type: "FLIP_BOARD" });
+    expect(flippedBack.boardOrientation).toBe("White");
+    expect(flippedBack.playerColour).toBe("White");
+    expect(flippedBack.timeline).toBe(state.timeline);
 
     // Changing botModel mid-game also preserves gameId and timeline.
-    const upgradedBot = gameStateReducer(explicitWhite, {
+    const upgradedBot = gameStateReducer(flippedBack, {
       type: "SET_BOT_MODEL",
       botModel: "advanced",
     });
@@ -562,10 +559,6 @@ describe("gameState reducer and selectors", () => {
       error: null,
     });
     initialFailure = gameStateReducer(initialFailure, { type: "FLIP_BOARD" });
-    initialFailure = gameStateReducer(initialFailure, {
-      type: "SET_BOARD_ORIENTATION",
-      orientation: "White",
-    });
     initialFailure = gameStateReducer(initialFailure, {
       type: "SET_BOT_MODEL",
       botModel: "advanced",
@@ -1160,7 +1153,7 @@ describe("initial position and bot move async helpers", () => {
     });
   });
 
-  it("fetches a player-turn hint via POST /best_move and respects AbortController cancellation", async () => {
+  it("fetches a player-turn hint via POST /best_move using the advanced model and respects AbortController cancellation", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
       jsonResponse({
         game_over: null,
@@ -1175,7 +1168,13 @@ describe("initial position and bot move async helpers", () => {
     const onSuccess = vi.fn();
     const onError = vi.fn();
 
-    await fetchHintMove(FEN_AFTER_E4_E5, "intermediate", onSuccess, onError);
+    await fetchHintMove(FEN_AFTER_E4_E5, onSuccess, onError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, init] = fetchMock.mock.calls[0];
+    expect(JSON.parse(String(init?.body ?? "{}"))).toEqual({
+      fen: FEN_AFTER_E4_E5,
+      model: "advanced",
+    });
     expect(onSuccess).toHaveBeenCalledWith({
       uciMove: "g1f3",
       sanMove: "Nf3",
@@ -1191,7 +1190,6 @@ describe("initial position and bot move async helpers", () => {
     const cancelledError = vi.fn();
     await fetchHintMove(
       FEN_AFTER_E4_E5,
-      "intermediate",
       cancelledSuccess,
       cancelledError,
       abortController.signal,
@@ -1359,7 +1357,6 @@ describe("backend connectivity status classification and transitions", () => {
     // 3. 400 on hint keeps backend healthy.
     await fetchHintMove(
       FEN_AFTER_E4_E5,
-      "intermediate",
       () => {
         health = reduceBackendHealthHealthy(health);
       },
@@ -1374,7 +1371,6 @@ describe("backend connectivity status classification and transitions", () => {
     // 4. Network error on hint marks backend offline.
     await fetchHintMove(
       FEN_AFTER_E4_E5,
-      "intermediate",
       () => {
         health = reduceBackendHealthHealthy(health);
       },
@@ -1481,13 +1477,12 @@ describe("toggleable hint state and per-position in-memory cache", () => {
     vi.unstubAllGlobals();
   });
 
-  it("hides any visible hint, re-displays cached hints without refetching, and scopes cache by (gameId, ply, fen, botModel)", () => {
+  it("hides any visible hint, re-displays cached hints without refetching, and scopes cache by (gameId, ply, fen)", () => {
     const cache = new Map<string, HintSuggestion>();
     const target: HintCacheKey = {
       gameId: 1,
       ply: 2,
       fen: FEN_AFTER_E4_E5,
-      botModel: "intermediate",
     };
 
     // Uncached and hidden -> fetch
@@ -1501,7 +1496,7 @@ describe("toggleable hint state and per-position in-memory cache", () => {
       }),
     ).toEqual({ action: "fetch" });
 
-    // In-flight or unavailable turn -> noop
+    // In-flight -> cancel (even if canRequestHint has become false)
     expect(
       resolveHintToggle({
         activeHint: null,
@@ -1510,7 +1505,18 @@ describe("toggleable hint state and per-position in-memory cache", () => {
         target,
         cache,
       }),
-    ).toEqual({ action: "noop" });
+    ).toEqual({ action: "cancel" });
+    expect(
+      resolveHintToggle({
+        activeHint: null,
+        canRequestHint: false,
+        hintLoading: true,
+        target,
+        cache,
+      }),
+    ).toEqual({ action: "cancel" });
+
+    // Unavailable turn while idle -> noop
     expect(
       resolveHintToggle({
         activeHint: null,
@@ -1540,18 +1546,7 @@ describe("toggleable hint state and per-position in-memory cache", () => {
       }),
     ).toEqual({ action: "hide" });
 
-    // Even if botModel changed while a hint is visible, clicking Hint hides it first
-    expect(
-      resolveHintToggle({
-        activeHint: visibleHint,
-        canRequestHint: true,
-        hintLoading: false,
-        target: { ...target, botModel: "advanced" },
-        cache,
-      }),
-    ).toEqual({ action: "hide" });
-
-    // Toggling back on for the same (gameId, ply, fen, botModel) hits cache
+    // Toggling back on for the same (gameId, ply, fen) hits cache
     expect(
       resolveHintToggle({
         activeHint: null,
@@ -1562,12 +1557,11 @@ describe("toggleable hint state and per-position in-memory cache", () => {
       }),
     ).toEqual({ action: "show_cached", hint: visibleHint });
 
-    // Any change to gameId, ply, fen, or botModel misses the cache and fetches
+    // Any change to gameId, ply, or fen misses the cache and fetches
     const cacheMissTargets: HintCacheKey[] = [
       { ...target, gameId: 2 },
       { ...target, ply: 4 },
       { ...target, fen: FEN_AFTER_E4 },
-      { ...target, botModel: "advanced" },
     ];
     for (const missTarget of cacheMissTargets) {
       expect(
@@ -1582,27 +1576,34 @@ describe("toggleable hint state and per-position in-memory cache", () => {
     }
   });
 
-  it("issues zero duplicate POST /best_move requests across show -> hide -> show on the same position and model", async () => {
+  it("always requests model='advanced' and issues zero duplicate POST /best_move requests across show -> hide -> show on the same position", async () => {
+    const requestedModels: string[] = [];
     const fetchMock = vi
       .fn<typeof fetch>()
-      .mockResolvedValueOnce(
-        jsonResponse({
-          game_over: null,
-          uci_move: "g1f3",
-          san_move: "Nf3",
-          resulting_fen: FEN_AFTER_NF3,
-          resulting_legal_moves: [],
-        }),
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({
-          game_over: null,
-          uci_move: "f1c4",
-          san_move: "Bc4",
-          resulting_fen: FEN_AFTER_NF3,
-          resulting_legal_moves: [],
-        }),
-      );
+      .mockImplementation(async (_input, init) => {
+        const body = JSON.parse(String(init?.body ?? "{}")) as {
+          fen: string;
+          model: string;
+        };
+        requestedModels.push(body.model);
+        return jsonResponse(
+          body.fen === FEN_AFTER_E4_E5
+            ? {
+                game_over: null,
+                uci_move: "g1f3",
+                san_move: "Nf3",
+                resulting_fen: FEN_AFTER_NF3,
+                resulting_legal_moves: [],
+              }
+            : {
+                game_over: null,
+                uci_move: "f1c4",
+                san_move: "Bc4",
+                resulting_fen: FEN_AFTER_NF3,
+                resulting_legal_moves: [],
+              },
+        );
+      });
     vi.stubGlobal("fetch", fetchMock);
 
     const cache = new Map<string, HintSuggestion>();
@@ -1623,7 +1624,6 @@ describe("toggleable hint state and per-position in-memory cache", () => {
       } else if (decision.action === "fetch") {
         await fetchHintMove(
           target.fen,
-          target.botModel,
           (suggestion) => {
             cache.set(createHintCacheKey(target), suggestion);
             state.activeHint = { ...target, ...suggestion };
@@ -1633,33 +1633,34 @@ describe("toggleable hint state and per-position in-memory cache", () => {
       }
     };
 
-    const intermediateTarget: HintCacheKey = {
+    const positionTarget: HintCacheKey = {
       gameId: 1,
       ply: 2,
       fen: FEN_AFTER_E4_E5,
-      botModel: "intermediate",
     };
 
-    // 1st click: fetches and displays Nf3
-    await runToggle(intermediateTarget);
+    // 1st click: fetches from advanced model and displays Nf3
+    await runToggle(positionTarget);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(requestedModels).toEqual(["advanced"]);
     expect(state.activeHint?.sanMove).toBe("Nf3");
 
     // 2nd click: hides immediately
-    await runToggle(intermediateTarget);
+    await runToggle(positionTarget);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(state.activeHint).toBeNull();
 
     // 3rd click: re-displays Nf3 from cache with zero network request
-    await runToggle(intermediateTarget);
+    await runToggle(positionTarget);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(state.activeHint?.sanMove).toBe("Nf3");
 
-    // Hide, switch difficulty to advanced, then click: fetches for new model
-    await runToggle(intermediateTarget);
+    // Hide and move to a different ply/position: fetches again from advanced model
+    await runToggle(positionTarget);
     expect(state.activeHint).toBeNull();
-    await runToggle({ ...intermediateTarget, botModel: "advanced" });
+    await runToggle({ gameId: 1, ply: 4, fen: FEN_AFTER_NF3 });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(requestedModels).toEqual(["advanced", "advanced"]);
     expect(state.activeHint?.sanMove).toBe("Bc4");
   });
 });

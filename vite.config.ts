@@ -11,6 +11,36 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            const normalized = id.replace(/\\/g, "/");
+            if (!normalized.includes("/node_modules/")) {
+              return undefined;
+            }
+            if (
+              normalized.includes("/node_modules/react/") ||
+              normalized.includes("/node_modules/react-dom/") ||
+              normalized.includes("/node_modules/scheduler/")
+            ) {
+              return "vendor-react";
+            }
+            if (
+              normalized.includes("/node_modules/@mui/") ||
+              normalized.includes("/node_modules/@emotion/") ||
+              normalized.includes("/node_modules/@popperjs/")
+            ) {
+              return "vendor-mui";
+            }
+            if (normalized.includes("/node_modules/lucide-react/")) {
+              return "vendor-icons";
+            }
+            return undefined;
+          },
+        },
+      },
+    },
     server: {
       proxy: {
         "/api": {

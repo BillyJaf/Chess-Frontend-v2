@@ -44,19 +44,6 @@ export const PIECE_VALUES: Record<CapturablePieceType, number> = {
 const WHITE_PIECE_ORDER: readonly WhitePieceType[] = ["Q", "R", "B", "N", "P"];
 const BLACK_PIECE_ORDER: readonly BlackPieceType[] = ["q", "r", "b", "n", "p"];
 
-const WHITE_NON_PAWN_TYPES: readonly Exclude<WhitePieceType, "P">[] = [
-  "Q",
-  "R",
-  "B",
-  "N",
-];
-const BLACK_NON_PAWN_TYPES: readonly Exclude<BlackPieceType, "p">[] = [
-  "q",
-  "r",
-  "b",
-  "n",
-];
-
 type WhitePieceCounts = Record<WhitePieceType, number>;
 type BlackPieceCounts = Record<BlackPieceType, number>;
 
@@ -64,11 +51,6 @@ interface BoardPieceCounts {
   white: WhitePieceCounts;
   black: BlackPieceCounts;
 }
-
-const STANDARD_STARTING_COUNTS: BoardPieceCounts = {
-  white: { Q: 1, R: 2, B: 2, N: 2, P: 8 },
-  black: { q: 1, r: 2, b: 2, n: 2, p: 8 },
-};
 
 function createEmptyWhiteCounts(): WhitePieceCounts {
   return { Q: 0, R: 0, B: 0, N: 0, P: 0 };
@@ -203,7 +185,7 @@ function inferMovingSideForCapture(
     return sideAfter === "White" ? "Black" : "White";
   }
 
-  // Fallback for placement-only FENs without an active-color field:
+  // Fallback for placement-only FENs without an active-colour field:
   // on any legal capture (including promotion captures), the capturing side's
   // total piece count stays constant while the opponent's drops.
   const whiteDelta =
@@ -221,77 +203,6 @@ function inferMovingSideForCapture(
   }
 
   return null;
-}
-
-function computeCapturedWhitePieces(
-  baseline: WhitePieceCounts,
-  current: WhitePieceCounts,
-): CapturedPieceGroup[] {
-  let promotedExtras = 0;
-  for (const piece of WHITE_NON_PAWN_TYPES) {
-    if (current[piece] > baseline[piece]) {
-      promotedExtras += current[piece] - baseline[piece];
-    }
-  }
-
-  const captured: CapturedPieceGroup[] = [];
-  for (const piece of WHITE_PIECE_ORDER) {
-    const rawMissing = baseline[piece] - current[piece];
-    const adjustedMissing =
-      piece === "P" ? rawMissing - promotedExtras : rawMissing;
-    const count = Math.max(0, adjustedMissing);
-    if (count > 0) {
-      captured.push({ piece, count });
-    }
-  }
-
-  return captured;
-}
-
-function computeCapturedBlackPieces(
-  baseline: BlackPieceCounts,
-  current: BlackPieceCounts,
-): CapturedPieceGroup[] {
-  let promotedExtras = 0;
-  for (const piece of BLACK_NON_PAWN_TYPES) {
-    if (current[piece] > baseline[piece]) {
-      promotedExtras += current[piece] - baseline[piece];
-    }
-  }
-
-  const captured: CapturedPieceGroup[] = [];
-  for (const piece of BLACK_PIECE_ORDER) {
-    const rawMissing = baseline[piece] - current[piece];
-    const adjustedMissing =
-      piece === "p" ? rawMissing - promotedExtras : rawMissing;
-    const count = Math.max(0, adjustedMissing);
-    if (count > 0) {
-      captured.push({ piece, count });
-    }
-  }
-
-  return captured;
-}
-
-/**
- * Computes each side's captured opponent pieces (sorted Q, R, B, N, P) and
- * true on-board material advantage from the displayed FEN.
- */
-export function computeMaterialSummary(
-  displayedFen: string,
-  initialFen: string = startingPosition,
-): MaterialSummary {
-  const baseline =
-    initialFen.trim() === startingPosition
-      ? STANDARD_STARTING_COUNTS
-      : countPiecesFromFen(initialFen);
-  const current = countPiecesFromFen(displayedFen);
-
-  return buildMaterialSummaryFromCounts(
-    current,
-    computeCapturedBlackPieces(baseline.black, current.black),
-    computeCapturedWhitePieces(baseline.white, current.white),
-  );
 }
 
 /**

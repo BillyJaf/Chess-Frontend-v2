@@ -70,6 +70,9 @@ const ActionsBarInspector: React.FC = () => {
       <span data-testid="api-error">{apiError ?? ""}</span>
       <span data-testid="bot-model">{botModel}</span>
       <span data-testid="termination">{termination?.kind ?? ""}</span>
+      <button type="button" onClick={() => setBotModel("beginner")}>
+        Switch to Beginner
+      </button>
       <button type="button" onClick={() => setBotModel("advanced")}>
         Switch to Advanced
       </button>
@@ -99,9 +102,9 @@ describe("GameActionsBar", () => {
     vi.unstubAllGlobals();
   });
 
-  it("toggles Hint visibility and serves repeated toggles on the same ply from in-memory cache", async () => {
+  it("always routes Hint requests to the advanced model and reuses the in-memory cache across difficulty switches", async () => {
     const user = userEvent.setup();
-    const requestedModels: BotModel[] = [];
+    const requestedPayloads: Array<{ fen: string; model: BotModel }> = [];
 
     const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
       const url = String(input);
@@ -110,9 +113,10 @@ describe("GameActionsBar", () => {
       }
       if (url.endsWith("/best_move")) {
         const body = JSON.parse(String(init?.body ?? "{}")) as {
+          fen: string;
           model: BotModel;
         };
-        requestedModels.push(body.model);
+        requestedPayloads.push(body);
         return jsonResponse(
           body.model === "advanced" ? HINT_E4_PAYLOAD : HINT_NF3_PAYLOAD,
         );
@@ -129,46 +133,55 @@ describe("GameActionsBar", () => {
     });
     expect(hintButton).toHaveAttribute("aria-pressed", "false");
 
-    // 1st click: fetches from POST /best_move
+    // Switch opponent difficulty to Beginner first; Hint must still request "advanced".
+    await user.click(
+      screen.getByRole("button", { name: "Switch to Beginner" }),
+    );
+    expect(screen.getByTestId("bot-model")).toHaveTextContent("beginner");
+
+    // 1st click: fetches from POST /best_move with model: "advanced"
     await user.click(hintButton);
 
     await waitFor(() => {
       expect(hintButton).toHaveAttribute("aria-pressed", "true");
     });
     expect(hintButton).toHaveAttribute("data-hint-active", "true");
-    expect(hintButton).toHaveAttribute("aria-label", "Hint: Nf3");
-    expect(hintButton).toHaveAttribute("title", "Hide hint · Suggested: Nf3");
-    expect(requestedModels).toEqual(["intermediate"]);
+    expect(hintButton).toHaveAttribute("aria-label", "Hint: e4");
+    expect(hintButton).toHaveAttribute("title", "Hide hint · Suggested: e4");
+    expect(requestedPayloads).toEqual([
+      { fen: startingPosition, model: "advanced" },
+    ]);
+
+    // Switching opponent difficulty while an advanced Hint is visible keeps it visible
+    await user.click(
+      screen.getByRole("button", { name: "Switch to Advanced" }),
+    );
+    expect(screen.getByTestId("bot-model")).toHaveTextContent("advanced");
+    expect(hintButton).toHaveAttribute("aria-pressed", "true");
+    expect(hintButton).toHaveAttribute("aria-label", "Hint: e4");
 
     // 2nd click: hides active hint without fetching
     await user.click(hintButton);
     expect(hintButton).toHaveAttribute("aria-pressed", "false");
     expect(hintButton).not.toHaveAttribute("data-hint-active");
     expect(hintButton).toHaveAttribute("title", "Show best move hint");
-    expect(requestedModels).toEqual(["intermediate"]);
+    expect(requestedPayloads).toHaveLength(1);
 
-    // 3rd click on same ply + model: restores from cache with zero network calls
-    await user.click(hintButton);
-    expect(hintButton).toHaveAttribute("aria-pressed", "true");
-    expect(hintButton).toHaveAttribute("aria-label", "Hint: Nf3");
-    expect(requestedModels).toEqual(["intermediate"]);
-
-    // Hide, switch bot difficulty, and request again -> cache miss fetches new model
-    await user.click(hintButton);
+    // 3rd click on same ply after another opponent difficulty switch: restores from cache with zero network calls
     await user.click(
-      screen.getByRole("button", { name: "Switch to Advanced" }),
+      screen.getByRole("button", { name: "Switch to Beginner" }),
     );
     await user.click(hintButton);
-
-    await waitFor(() => {
-      expect(hintButton).toHaveAttribute("aria-label", "Hint: e4");
-    });
-    expect(requestedModels).toEqual(["intermediate", "advanced"]);
+    expect(hintButton).toHaveAttribute("aria-pressed", "true");
+    expect(hintButton).toHaveAttribute("aria-label", "Hint: e4");
+    expect(requestedPayloads).toHaveLength(1);
   });
 
-  it("aborts an in-flight Hint request when pressing Escape", async () => {
+  it("keeps an in-flight advanced Hint request running if opponent difficulty changes before it resolves", async () => {
     const user = userEvent.setup();
+    let resolveHintFetch: ((response: Response) => void) | undefined;
     let capturedSignal: AbortSignal | undefined;
+    const requestedModels: BotModel[] = [];
 
     const fetchMock = vi.fn<typeof fetch>((input, init) => {
       const url = String(input);
@@ -176,6 +189,73 @@ describe("GameActionsBar", () => {
         return Promise.resolve(jsonResponse(INITIAL_LEGAL_MOVES_PAYLOAD));
       }
       if (url.endsWith("/best_move")) {
+        const body = JSON.parse(String(init?.body ?? "{}")) as {
+          model: BotModel;
+        };
+        requestedModels.push(body.model);
+        capturedSignal = init?.signal ?? undefined;
+        return new Promise<Response>((resolve, reject) => {
+          resolveHintFetch = resolve;
+          init?.signal?.addEventListener(
+            "abort",
+            () => {
+              reject(
+                new DOMException("The operation was aborted.", "AbortError"),
+              );
+            },
+            { once: true },
+          );
+        });
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderActionsBar();
+
+    const hintButton = screen.getByRole("button", { name: "Hint" });
+    await waitFor(() => {
+      expect(hintButton).not.toBeDisabled();
+    });
+
+    await user.click(hintButton);
+    await waitFor(() => {
+      expect(hintButton).toHaveAttribute("aria-busy", "true");
+    });
+    expect(requestedModels).toEqual(["advanced"]);
+    expect(capturedSignal?.aborted).toBe(false);
+
+    // Changing opponent difficulty mid-flight must not abort the advanced hint request
+    await user.click(
+      screen.getByRole("button", { name: "Switch to Advanced" }),
+    );
+    expect(capturedSignal?.aborted).toBe(false);
+    expect(hintButton).toHaveAttribute("aria-busy", "true");
+
+    resolveHintFetch?.(jsonResponse(HINT_E4_PAYLOAD));
+
+    await waitFor(() => {
+      expect(hintButton).not.toHaveAttribute("aria-busy");
+      expect(hintButton).toHaveAttribute("aria-pressed", "true");
+      expect(hintButton).toHaveAttribute("aria-label", "Hint: e4");
+    });
+  });
+
+  it("aborts an in-flight advanced Hint request when pressing Escape", async () => {
+    const user = userEvent.setup();
+    let capturedSignal: AbortSignal | undefined;
+    const requestedModels: BotModel[] = [];
+
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const url = String(input);
+      if (url.endsWith("/legal_moves")) {
+        return Promise.resolve(jsonResponse(INITIAL_LEGAL_MOVES_PAYLOAD));
+      }
+      if (url.endsWith("/best_move")) {
+        const body = JSON.parse(String(init?.body ?? "{}")) as {
+          model: BotModel;
+        };
+        requestedModels.push(body.model);
         capturedSignal = init?.signal ?? undefined;
         return new Promise<Response>((_resolve, reject) => {
           init?.signal?.addEventListener(
@@ -218,6 +298,7 @@ describe("GameActionsBar", () => {
       expect(hintButton).toHaveAttribute("aria-busy", "true");
       expect(hintButton).toHaveTextContent("Hint…");
     });
+    expect(requestedModels).toEqual(["advanced"]);
     expect(capturedSignal).toBeDefined();
     expect(capturedSignal?.aborted).toBe(false);
 
@@ -230,6 +311,97 @@ describe("GameActionsBar", () => {
     expect(capturedSignal?.aborted).toBe(true);
     expect(hintButton).toHaveAttribute("aria-pressed", "false");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("aborts an in-flight advanced Hint request when clicking the spinning Hint button again", async () => {
+    const user = userEvent.setup();
+    const signals: AbortSignal[] = [];
+    let bestMoveCallCount = 0;
+
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const url = String(input);
+      if (url.endsWith("/legal_moves")) {
+        return Promise.resolve(jsonResponse(INITIAL_LEGAL_MOVES_PAYLOAD));
+      }
+      if (url.endsWith("/best_move")) {
+        bestMoveCallCount += 1;
+        if (init?.signal) {
+          signals.push(init.signal);
+        }
+        if (bestMoveCallCount === 1) {
+          return new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener(
+              "abort",
+              () => {
+                reject(
+                  new DOMException("The operation was aborted.", "AbortError"),
+                );
+              },
+              { once: true },
+            );
+          });
+        }
+        return Promise.resolve(jsonResponse(HINT_E4_PAYLOAD));
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <UiPreferencesProvider
+        initialPreferences={{ soundEnabled: false, animationsEnabled: false }}
+      >
+        <GameSettingsProvider>
+          <GameVisualsProvider>
+            <ActionsBarInspector />
+            <Game />
+          </GameVisualsProvider>
+        </GameSettingsProvider>
+      </UiPreferencesProvider>,
+    );
+
+    const hintButton = screen.getByRole("button", { name: "Hint" });
+    await waitFor(() => {
+      expect(hintButton).not.toBeDisabled();
+    });
+
+    // 1st click: starts pending Hint request; button remains clickable to cancel
+    await user.click(hintButton);
+
+    await waitFor(() => {
+      expect(hintButton).toHaveAttribute("aria-busy", "true");
+      expect(hintButton).toHaveTextContent("Hint…");
+    });
+    expect(hintButton).not.toBeDisabled();
+    expect(hintButton).toHaveAttribute("title", "Cancel hint request");
+    expect(hintButton).toHaveAttribute("aria-label", "Cancel hint request");
+    expect(hintButton).toHaveAccessibleName("Cancel hint request");
+    expect(signals).toHaveLength(1);
+    expect(signals[0]?.aborted).toBe(false);
+
+    // 2nd click while loading: aborts in-flight request without surfacing an error toast
+    await user.click(hintButton);
+
+    await waitFor(() => {
+      expect(hintButton).not.toHaveAttribute("aria-busy");
+      expect(hintButton).toHaveTextContent("Hint");
+    });
+    expect(signals[0]?.aborted).toBe(true);
+    expect(hintButton).toHaveAttribute("aria-pressed", "false");
+    expect(hintButton).toHaveAttribute("title", "Show best move hint");
+    expect(hintButton).toHaveAttribute("aria-label", "Hint");
+    expect(hintButton).toHaveAccessibleName("Hint");
+    expect(screen.getByTestId("api-error")).toHaveTextContent("");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    // Subsequent click fetches cleanly since cancelled request was not cached
+    await user.click(hintButton);
+
+    await waitFor(() => {
+      expect(hintButton).toHaveAttribute("aria-pressed", "true");
+      expect(hintButton).toHaveAttribute("aria-label", "Hint: e4");
+    });
+    expect(bestMoveCallCount).toBe(2);
   });
 
   it("toggles board flip and guards resignation behind an inline confirmation row", async () => {

@@ -8,7 +8,7 @@ import {
 import type { HistoryEntry } from "../types/types";
 import { computeSquareHighlights } from "./boardHighlights";
 import { startingPosition } from "./constants";
-import { computeMaterialSummary } from "./material";
+import { computeMaterialSummaryFromTimeline } from "./material";
 import {
   buildMoveRows,
   FIFTY_MOVE_WARNING_HALFMOVES,
@@ -226,7 +226,7 @@ describe("moveNotation", () => {
       });
     });
 
-    it("honors custom Black-first FEN move numbers and falls back safely for unknown plies", () => {
+    it("honours custom Black-first FEN move numbers and falls back safely for unknown plies", () => {
       const blackFirstFen =
         "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 4 25";
       const timeline = makeTimeline(blackFirstFen, ["Nf6", "e4", "e5", "Nf3"]);
@@ -334,7 +334,7 @@ describe("moveNotation", () => {
     });
   });
 
-  describe("50-move threshold & synchronized replay scrubbing", () => {
+  describe("50-move threshold & synchronised replay scrubbing", () => {
     it("identifies halfmove clocks around the 80-ply 50-move warning threshold", () => {
       const fen79 = "4k3/8/8/8/8/8/4R3/4K3 w - - 79 60";
       const fen80 = "4k3/8/8/8/8/8/4R3/4K3 b - - 80 60";
@@ -435,8 +435,11 @@ describe("moveNotation", () => {
       let displayed = selectDisplayedEntry(state);
       expect(displayed.ply).toBe(6);
       expect(
-        computeMaterialSummary(displayed.fen, state.initialFen).Black
-          .materialAdvantage,
+        computeMaterialSummaryFromTimeline(
+          state.timeline,
+          displayed.ply,
+          state.initialFen,
+        ).Black.materialAdvantage,
       ).toBe(1);
       expect(
         computeSquareHighlights({
@@ -454,8 +457,11 @@ describe("moveNotation", () => {
       displayed = selectDisplayedEntry(state);
       expect(displayed.ply).toBe(5);
       expect(
-        computeMaterialSummary(displayed.fen, state.initialFen).Black
-          .capturedPieces,
+        computeMaterialSummaryFromTimeline(
+          state.timeline,
+          displayed.ply,
+          state.initialFen,
+        ).Black.capturedPieces,
       ).toEqual([]);
       expect(
         computeSquareHighlights({

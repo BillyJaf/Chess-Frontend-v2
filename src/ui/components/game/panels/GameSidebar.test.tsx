@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -74,6 +75,21 @@ const BOT_REPLY_NC6_PAYLOAD: BestMoveResponse = {
   ],
 };
 
+const BOT_OPENING_E4_PAYLOAD: BestMoveResponse = {
+  game_over: null,
+  uci_move: "e2e4",
+  san_move: "e4",
+  resulting_fen: FEN_AFTER_E4,
+  resulting_legal_moves: [
+    {
+      uci_move: "e7e5",
+      san_move: "e5",
+      resulting_fen: FEN_AFTER_E4_E5,
+      game_over: null,
+    },
+  ],
+};
+
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -81,8 +97,26 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+function createAbortableDeferredResponse(signal?: AbortSignal | null) {
+  let resolve!: (response: Response) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<Response>((res, rej) => {
+    resolve = res;
+    reject = rej;
+    signal?.addEventListener(
+      "abort",
+      () => {
+        rej(new DOMException("The operation was aborted.", "AbortError"));
+      },
+      { once: true },
+    );
+  });
+  return { promise, resolve, reject };
+}
+
 const SidebarDriver: React.FC = () => {
-  const { commitPlayerMove, displayedEntry, gameId } = useGameSettings();
+  const { commitPlayerMove, displayedEntry, gameId, startNewGame } =
+    useGameSettings();
   const { requestBotMove } = useGameVisuals();
 
   return (
@@ -102,6 +136,53 @@ const SidebarDriver: React.FC = () => {
         }}
       >
         Play e4
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          commitPlayerMove({
+            fen: FEN_AFTER_E4,
+            uciMove: "e2e4",
+            sanMove: "e4",
+            gameOver: null,
+          });
+        }}
+      >
+        Commit e4 only
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          commitPlayerMove({
+            fen: FEN_AFTER_E4_E5,
+            uciMove: "e7e5",
+            sanMove: "e5",
+            gameOver: null,
+          });
+        }}
+      >
+        Commit e5 only
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          commitPlayerMove({
+            fen: FEN_AFTER_NF3,
+            uciMove: "g1f3",
+            sanMove: "Nf3",
+            gameOver: null,
+          });
+        }}
+      >
+        Commit Nf3 only
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          startNewGame({ playerColour: "Black" });
+        }}
+      >
+        Start as Black
       </button>
       <button
         type="button"
@@ -398,5 +479,299 @@ describe("GameSidebar", () => {
       );
       expect(screen.getByText("Your Turn · White")).toBeInTheDocument();
     });
+  });
+
+  it("shows Loading position… with a pulsing dot while initial /legal_moves is pending, then flips to Your Turn", async () => {
+    let deferred: ReturnType<typeof createAbortableDeferredResponse> | null =
+      null;
+
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const url = String(input);
+      if (url.endsWith("/legal_moves")) {
+        deferred = createAbortableDeferredResponse(init?.signal);
+        return deferred.promise;
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = renderSidebar();
+
+    expect(screen.getByText("Loading position…")).toBeInTheDocument();
+    expect(screen.queryByText("Your Turn · White")).not.toBeInTheDocument();
+    expect(container.querySelector("[data-status-dot]")).toHaveAttribute(
+      "data-status-dot",
+      "pulsing",
+    );
+    expect(screen.getByRole("button", { name: "Hint" })).toBeDisabled();
+
+    await act(async () => {
+      deferred?.resolve(jsonResponse(INITIAL_LEGAL_MOVES_PAYLOAD));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Your Turn · White")).toBeInTheDocument();
+    });
+    expect(screen.queryByText("Loading position…")).not.toBeInTheDocument();
+    expect(container.querySelector("[data-status-dot]")).toHaveAttribute(
+      "data-status-dot",
+      "player",
+    );
+    expect(screen.getByRole("button", { name: "Hint" })).not.toBeDisabled();
+  });
+
+  it("shows Loading position… while retrying a failed initial /legal_moves request", async () => {
+    const user = userEvent.setup();
+    let legalMovesCalls = 0;
+    let retryDeferred: ReturnType<
+      typeof createAbortableDeferredResponse
+    > | null = null;
+
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const url = String(input);
+      if (url.endsWith("/legal_moves")) {
+        legalMovesCalls += 1;
+        if (legalMovesCalls === 1) {
+          return Promise.reject(new TypeError("Failed to fetch"));
+        }
+        retryDeferred = createAbortableDeferredResponse(init?.signal);
+        return retryDeferred.promise;
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = renderSidebar();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveAttribute("data-error-kind", "initial");
+
+    await user.click(within(alert).getByRole("button", { name: /retry/i }));
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByText("Loading position…")).toBeInTheDocument();
+    expect(screen.queryByText("Your Turn · White")).not.toBeInTheDocument();
+    expect(container.querySelector("[data-status-dot]")).toHaveAttribute(
+      "data-status-dot",
+      "pulsing",
+    );
+
+    await act(async () => {
+      retryDeferred?.resolve(jsonResponse(INITIAL_LEGAL_MOVES_PAYLOAD));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Your Turn · White")).toBeInTheDocument();
+    });
+    expect(screen.queryByText("Loading position…")).not.toBeInTheDocument();
+    expect(container.querySelector("[data-status-dot]")).toHaveAttribute(
+      "data-status-dot",
+      "player",
+    );
+  });
+
+  it("shows Loading position… during post-Undo /legal_moves refill and when retrying a legal_moves failure", async () => {
+    const user = userEvent.setup();
+    let legalMovesCalls = 0;
+    let undoRefillDeferred: ReturnType<
+      typeof createAbortableDeferredResponse
+    > | null = null;
+    let retryRefillDeferred: ReturnType<
+      typeof createAbortableDeferredResponse
+    > | null = null;
+
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const url = String(input);
+      if (url.endsWith("/legal_moves")) {
+        legalMovesCalls += 1;
+        if (legalMovesCalls === 1) {
+          // Leave ply 0 without cached legalMoves so Undo triggers a /legal_moves refill.
+          return Promise.reject(new TypeError("Initial cold start timeout"));
+        }
+        if (legalMovesCalls === 2) {
+          undoRefillDeferred = createAbortableDeferredResponse(init?.signal);
+          return undoRefillDeferred.promise;
+        }
+        retryRefillDeferred = createAbortableDeferredResponse(init?.signal);
+        return retryRefillDeferred.promise;
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = renderSidebar();
+
+    await screen.findByRole("alert");
+
+    // Advance to ply 1 while ply 0 has legalMoves === undefined, then Undo back to ply 0.
+    await user.click(screen.getByRole("button", { name: "Commit e4 only" }));
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+
+    expect(screen.getByText("Loading position…")).toBeInTheDocument();
+    expect(screen.queryByText("Your Turn · White")).not.toBeInTheDocument();
+    expect(container.querySelector("[data-status-dot]")).toHaveAttribute(
+      "data-status-dot",
+      "pulsing",
+    );
+    expect(screen.getByRole("button", { name: "Hint" })).toBeDisabled();
+
+    // Simulate the post-Undo /legal_moves refill failing, then clicking Retry.
+    await act(async () => {
+      undoRefillDeferred?.reject(new TypeError("Cold start failed"));
+    });
+
+    const legalMovesAlert = await screen.findByRole("alert");
+    expect(legalMovesAlert).toHaveAttribute("data-error-kind", "legal_moves");
+
+    await user.click(
+      within(legalMovesAlert).getByRole("button", { name: /retry/i }),
+    );
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByText("Loading position…")).toBeInTheDocument();
+    expect(container.querySelector("[data-status-dot]")).toHaveAttribute(
+      "data-status-dot",
+      "pulsing",
+    );
+
+    await act(async () => {
+      retryRefillDeferred?.resolve(jsonResponse(INITIAL_LEGAL_MOVES_PAYLOAD));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Your Turn · White")).toBeInTheDocument();
+    });
+    expect(screen.queryByText("Loading position…")).not.toBeInTheDocument();
+    expect(container.querySelector("[data-status-dot]")).toHaveAttribute(
+      "data-status-dot",
+      "player",
+    );
+    expect(screen.getByRole("button", { name: "Hint" })).not.toBeDisabled();
+  });
+
+  it("keeps Loading position… visible while viewing replay history during a pending live /legal_moves refill", async () => {
+    const user = userEvent.setup();
+    let legalMovesCalls = 0;
+    let undoRefillDeferred: ReturnType<
+      typeof createAbortableDeferredResponse
+    > | null = null;
+
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const url = String(input);
+      if (url.endsWith("/legal_moves")) {
+        legalMovesCalls += 1;
+        if (legalMovesCalls === 1) {
+          return Promise.resolve(jsonResponse(INITIAL_LEGAL_MOVES_PAYLOAD));
+        }
+        undoRefillDeferred = createAbortableDeferredResponse(init?.signal);
+        return undoRefillDeferred.promise;
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = renderSidebar();
+
+    await waitFor(() => {
+      expect(screen.getByText("Your Turn · White")).toBeInTheDocument();
+    });
+
+    // Reach ply 3 with ply 2 lacking cached legalMoves, then Undo back to ply 2.
+    await user.click(screen.getByRole("button", { name: "Commit e4 only" }));
+    await user.click(screen.getByRole("button", { name: "Commit e5 only" }));
+    await user.click(screen.getByRole("button", { name: "Commit Nf3 only" }));
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+
+    expect(screen.getByText("Loading position…")).toBeInTheDocument();
+    expect(screen.queryByText("Your Turn · White")).not.toBeInTheDocument();
+    expect(container.querySelector("[data-status-dot]")).toHaveAttribute(
+      "data-status-dot",
+      "pulsing",
+    );
+
+    // Step back into replay history while the live /legal_moves refill is still pending.
+    await user.click(screen.getByRole("button", { name: "Previous move" }));
+
+    expect(screen.getByText("Viewing 1. e4")).toBeInTheDocument();
+    expect(screen.getByText("Ply 1 of 2")).toBeInTheDocument();
+    expect(screen.getByText("Loading position…")).toBeInTheDocument();
+    expect(screen.queryByText("Your Turn · White")).not.toBeInTheDocument();
+    expect(container.querySelector("[data-status-dot]")).toHaveAttribute(
+      "data-status-dot",
+      "pulsing",
+    );
+
+    // Return to live position before the refill resolves.
+    await user.click(screen.getByRole("button", { name: "Back to Live" }));
+    expect(screen.getByText("Loading position…")).toBeInTheDocument();
+    expect(container.querySelector("[data-status-dot]")).toHaveAttribute(
+      "data-status-dot",
+      "pulsing",
+    );
+
+    await act(async () => {
+      undoRefillDeferred?.resolve(
+        jsonResponse({
+          game_over: null,
+          legal_moves: BOT_REPLY_E5_PAYLOAD.resulting_legal_moves,
+        } satisfies LegalMovesResponse),
+      );
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Your Turn · White")).toBeInTheDocument();
+    });
+    expect(screen.queryByText("Loading position…")).not.toBeInTheDocument();
+    expect(container.querySelector("[data-status-dot]")).toHaveAttribute(
+      "data-status-dot",
+      "player",
+    );
+  });
+
+  it("keeps Bot Thinking… when playing Black and awaiting the bot opening move", async () => {
+    const user = userEvent.setup();
+    let botOpeningDeferred: ReturnType<
+      typeof createAbortableDeferredResponse
+    > | null = null;
+
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const url = String(input);
+      if (url.endsWith("/legal_moves")) {
+        return Promise.resolve(jsonResponse(INITIAL_LEGAL_MOVES_PAYLOAD));
+      }
+      if (url.endsWith("/best_move")) {
+        botOpeningDeferred = createAbortableDeferredResponse(init?.signal);
+        return botOpeningDeferred.promise;
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = renderSidebar();
+
+    await waitFor(() => {
+      expect(screen.getByText("Your Turn · White")).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole("button", { name: "Start as Black" }));
+
+    expect(await screen.findByText("Bot Thinking…")).toBeInTheDocument();
+    expect(screen.queryByText("Loading position…")).not.toBeInTheDocument();
+    expect(container.querySelector("[data-status-dot]")).toHaveAttribute(
+      "data-status-dot",
+      "pulsing",
+    );
+
+    await act(async () => {
+      botOpeningDeferred?.resolve(jsonResponse(BOT_OPENING_E4_PAYLOAD));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Your Turn · Black")).toBeInTheDocument();
+    });
+    expect(container.querySelector("[data-status-dot]")).toHaveAttribute(
+      "data-status-dot",
+      "player",
+    );
   });
 });

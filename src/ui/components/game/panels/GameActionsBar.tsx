@@ -165,7 +165,7 @@ const GameActionsBar: React.FC = () => {
 
   let hintTitle: string;
   if (hintLoading) {
-    hintTitle = "Finding best move…";
+    hintTitle = "Cancel hint request";
   } else if (hintMove !== null) {
     hintTitle = hintSan ? `Hide hint · Suggested: ${hintSan}` : "Hide hint";
   } else if (canRequestHint) {
@@ -206,11 +206,17 @@ const GameActionsBar: React.FC = () => {
           className={`${styles.actionButton} ${
             hintMove !== null ? styles.hintButtonActive : ""
           }`}
-          disabled={!canRequestHint || hintLoading}
+          disabled={!canRequestHint && !hintLoading}
           onClick={toggleHint}
           aria-pressed={hintMove !== null}
           title={hintTitle}
-          aria-label={hintSan ? `Hint: ${hintSan}` : "Hint"}
+          aria-label={
+            hintLoading
+              ? "Cancel hint request"
+              : hintSan
+                ? `Hint: ${hintSan}`
+                : "Hint"
+          }
           aria-busy={hintLoading ? "true" : undefined}
           data-action="hint"
           data-hint-active={hintMove !== null ? "true" : undefined}

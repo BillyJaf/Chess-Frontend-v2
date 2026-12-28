@@ -119,6 +119,7 @@ const GameSidebar: React.FC<GameSidebarProps> = ({ onOpenNewGame }) => {
     [isViewingHistory, moveRows, activePly, totalPlies],
   );
 
+  const liveEntry = timeline[timeline.length - 1];
   const liveSideToMove =
     getSideToMoveFromFen(currentGameState.fen) ?? playerColour;
   const isLiveCheck =
@@ -129,6 +130,12 @@ const GameSidebar: React.FC<GameSidebarProps> = ({ onOpenNewGame }) => {
     failedRequest === null &&
     liveHalfmoveClock >= FIFTY_MOVE_WARNING_HALFMOVES;
   const fiftyMovePliesLeft = Math.max(0, 100 - liveHalfmoveClock);
+  const isLoadingLegalMoves =
+    termination === null &&
+    failedRequest === null &&
+    !botThinking &&
+    liveEntry?.legalMoves === undefined &&
+    liveSideToMove === playerColour;
 
   const terminationSummary = useMemo(
     () =>
@@ -148,15 +155,23 @@ const GameSidebar: React.FC<GameSidebarProps> = ({ onOpenNewGame }) => {
 
   let turnLabel: string;
   let dotClass: string;
+  let dotState: "pulsing" | "player" | "bot";
   if (botThinking) {
     turnLabel = "Bot Thinking…";
     dotClass = styles.statusDotThinking;
+    dotState = "pulsing";
+  } else if (isLoadingLegalMoves) {
+    turnLabel = "Loading position…";
+    dotClass = styles.statusDotThinking;
+    dotState = "pulsing";
   } else if (liveSideToMove === playerColour) {
     turnLabel = `Your Turn · ${playerColour}`;
     dotClass = styles.statusDotPlayer;
+    dotState = "player";
   } else {
     turnLabel = `Bot's Turn · ${liveSideToMove}`;
     dotClass = styles.statusDotBot;
+    dotState = "bot";
   }
 
   let gameOverToneClass = styles.gameOverDraw;
@@ -262,6 +277,7 @@ const GameSidebar: React.FC<GameSidebarProps> = ({ onOpenNewGame }) => {
               <div className={styles.turnIndicator}>
                 <span
                   className={`${styles.statusDot} ${dotClass}`}
+                  data-status-dot={dotState}
                   aria-hidden="true"
                 />
                 <span

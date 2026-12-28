@@ -1,12 +1,10 @@
 import { createContext, useContext } from "react";
-import type { BotModel } from "../../api/types";
 import type { HintSuggestion, LegalMoves } from "../types/types";
 
 export interface HintCacheKey {
   gameId: number;
   ply: number;
   fen: string;
-  botModel: BotModel;
 }
 
 export interface ActiveHintState extends HintCacheKey {
@@ -16,17 +14,13 @@ export interface ActiveHintState extends HintCacheKey {
 
 export type HintToggleDecision =
   | { action: "noop" }
+  | { action: "cancel" }
   | { action: "hide" }
   | { action: "show_cached"; hint: ActiveHintState }
   | { action: "fetch" };
 
-export function createHintCacheKey({
-  gameId,
-  ply,
-  fen,
-  botModel,
-}: HintCacheKey): string {
-  return `${gameId}\0${ply}\0${botModel}\0${fen}`;
+export function createHintCacheKey({ gameId, ply, fen }: HintCacheKey): string {
+  return `${gameId}\0${ply}\0${fen}`;
 }
 
 export function resolveHintToggle(params: {
@@ -39,7 +33,7 @@ export function resolveHintToggle(params: {
   const { activeHint, canRequestHint, hintLoading, target, cache } = params;
 
   if (hintLoading) {
-    return { action: "noop" };
+    return { action: "cancel" };
   }
 
   if (activeHint !== null) {
@@ -92,8 +86,8 @@ export interface VisualPosition {
   hintLoading: boolean;
   // True when requesting a Hint is valid on the player's live turn:
   canRequestHint: boolean;
-  // Toggles the displayed hint arrow: hides if visible, re-displays from cache,
-  // or fetches a cancellable suggestion via POST /best_move:
+  // Toggles the displayed hint arrow: cancels if loading, hides if visible, re-displays from cache,
+  // or fetches a cancellable suggestion from the advanced model via POST /best_move:
   toggleHint: () => void;
   // Cancels any in-flight hint request and hides the displayed hint arrow:
   clearHint: () => void;

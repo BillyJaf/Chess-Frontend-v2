@@ -5,24 +5,13 @@ import type { BotModel } from "../../../../api/types";
 import { useGameSettings } from "../../../context/GameSettingsContext";
 import { useGameVisuals } from "../../../context/GameVisualsContext";
 import type { PlayerColour } from "../../../types/types";
+import { BOT_MODEL_LABELS, BOT_MODEL_OPTIONS } from "../../../utils/constants";
 import { pieceGroupLabel, pieceImagePath } from "../../../utils/helpers";
 import {
   computeMaterialSummaryFromTimeline,
   getSideToMoveFromFen,
 } from "../../../utils/material";
 import styles from "./PlayerStrip.module.css";
-
-const BOT_DIFFICULTY_OPTIONS: { value: BotModel; label: string }[] = [
-  { value: "beginner", label: "Beginner" },
-  { value: "intermediate", label: "Intermediate" },
-  { value: "advanced", label: "Advanced" },
-];
-
-const BOT_MODEL_LABELS: Record<BotModel, string> = {
-  beginner: "Beginner",
-  intermediate: "Intermediate",
-  advanced: "Advanced",
-};
 
 const ELAPSED_TIMER_THRESHOLD_MS = 1500;
 const ELAPSED_TIMER_TICK_MS = 100;
@@ -212,7 +201,9 @@ const PlayerStrip: React.FC<PlayerStripProps> = ({ colour, placement }) => {
               aria-controls={difficultyMenuOpen ? menuId : undefined}
               data-bot-difficulty={botModel}
             >
-              <span>{BOT_MODEL_LABELS[botModel]}</span>
+              <span className={styles.difficultyLabel}>
+                {BOT_MODEL_LABELS[botModel]}
+              </span>
               <ChevronDown
                 size={13}
                 strokeWidth={2}
@@ -261,7 +252,7 @@ const PlayerStrip: React.FC<PlayerStripProps> = ({ colour, placement }) => {
                 },
               }}
             >
-              {BOT_DIFFICULTY_OPTIONS.map(({ value, label }) => {
+              {BOT_MODEL_OPTIONS.map(({ value, label }) => {
                 const isSelected = value === botModel;
                 return (
                   <MenuItem
@@ -309,8 +300,12 @@ const PlayerStrip: React.FC<PlayerStripProps> = ({ colour, placement }) => {
               })}
             </Menu>
             {isBotThinking && (
-              <span className={styles.thinkingPill}>
-                <span>Thinking…</span>
+              <span
+                className={`${styles.thinkingPill} ${
+                  showElapsedTimer ? styles.thinkingPillTimed : ""
+                }`}
+              >
+                <span className={styles.thinkingLabel}>Thinking…</span>
                 {showElapsedTimer && (
                   <span
                     className={styles.thinkingTimer}

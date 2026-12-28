@@ -112,36 +112,38 @@ const BackendStatusPill: React.FC = () => {
   }
 
   return (
-    <Tooltip title={tooltip} arrow enterDelay={200}>
-      <button
-        type="button"
-        className={`${styles.statusPill} ${pillStateClass}`}
-        onClick={handleClick}
-        aria-label={fullLabel}
-        aria-busy={isChecking}
-        data-backend-status={backendHealth.status}
-      >
-        <span
-          className={`${styles.statusDot} ${dotStateClass}`}
-          aria-hidden="true"
-        />
-        <span
-          className={`${styles.statusText} ${styles.statusTextFull}`}
-          aria-hidden="true"
+    <>
+      <Tooltip title={tooltip} arrow enterDelay={200}>
+        <button
+          type="button"
+          className={`${styles.statusPill} ${pillStateClass}`}
+          onClick={handleClick}
+          aria-label={fullLabel}
+          aria-busy={isChecking}
+          data-backend-status={backendHealth.status}
         >
-          {fullLabel}
-        </span>
-        <span
-          className={`${styles.statusText} ${styles.statusTextCompact}`}
-          aria-hidden="true"
-        >
-          {compactLabel}
-        </span>
-        <span className={styles.srOnly} aria-live="polite">
-          {fullLabel}
-        </span>
-      </button>
-    </Tooltip>
+          <span
+            className={`${styles.statusDot} ${dotStateClass}`}
+            aria-hidden="true"
+          />
+          <span
+            className={`${styles.statusText} ${styles.statusTextFull}`}
+            aria-hidden="true"
+          >
+            {fullLabel}
+          </span>
+          <span
+            className={`${styles.statusText} ${styles.statusTextCompact}`}
+            aria-hidden="true"
+          >
+            {compactLabel}
+          </span>
+        </button>
+      </Tooltip>
+      <span className={styles.srOnly} role="status" aria-live="polite">
+        {fullLabel}
+      </span>
+    </>
   );
 };
 
